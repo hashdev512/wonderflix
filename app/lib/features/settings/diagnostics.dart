@@ -9,6 +9,7 @@ import '../../core/platform/host_platform.dart';
 import '../../core/platform/platform_info.dart';
 import '../../core/party_channel/party_channel_models.dart';
 import '../../core/social/social_models.dart';
+import '../../core/system/desktop_entry.dart';
 import '../discord/discord_settings.dart';
 import '../player/player_settings.dart';
 import '../social/social_providers.dart';
@@ -203,3 +204,8 @@ final openLogsFolderProvider =
             _log.warning('cartella dei log non aperta: $error');
           }
         });
+
+/// Toglie WonderFlix dal menu del desktop su Linux: per disinstallare
+/// un'AppImage (spec §8.3 dell'app per Linux). Lancia se non riesce.
+final removeDesktopEntryProvider = Provider<Future<void> Function()>(
+    (ref) => () => removeDesktopEntry(env: environment()));

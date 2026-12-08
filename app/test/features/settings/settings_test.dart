@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/app/window_setup.dart';
 import 'package:wonderflix/core/jellyfin/api_exception.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/features/account/account_providers.dart';
 import 'package:wonderflix/features/auth/session_controller.dart';
 import 'package:wonderflix/features/admin/admin_kit.dart';
@@ -19,6 +20,8 @@ import 'package:wonderflix/features/settings/locale_controller.dart';
 import 'package:wonderflix/features/settings/settings_screen.dart';
 import 'package:wonderflix/features/settings/settings_kit.dart';
 import 'package:wonderflix/features/settings/settings_nav.dart';
+import 'package:wonderflix/features/settings/support_section.dart';
+import 'package:wonderflix/features/update/update_controller.dart';
 import 'package:wonderflix/features/watch_party/watch_party_providers.dart';
 import 'package:wonderflix/ui/user_avatar.dart';
 
@@ -439,6 +442,65 @@ void main() {
     expect(find.text('Impossibile copiare la diagnostica.'), findsOneWidget);
     expect(find.text('Diagnostica copiata negli appunti'), findsNothing);
     expect(warnings, hasLength(1));
+  });
+
+  testWidgets('sezione Supporto: "Rimuovi dal menu" su Linux da un\'AppImage',
+      (tester) async {
+    var removed = 0;
+    await pumpApp(tester, const Scaffold(body: SupportSection()), overrides: [
+      hostPlatformProvider.overrideWithValue(HostPlatform.linux),
+      appImagePathProvider.overrideWithValue('/home/u/WonderFlix.AppImage'),
+      removeDesktopEntryProvider.overrideWithValue(() async => removed++),
+    ]);
+
+    expect(find.textContaining('Se riapri l\'AppImage'), findsOneWidget);
+    await tester.tap(find.text('Rimuovi dal menu'));
+    await tester.pump();
+    await tester.pump();
+    expect(removed, 1);
+    expect(find.text('WonderFlix rimosso dal menu'), findsOneWidget);
+  });
+
+  testWidgets('sezione Supporto: errore nel rimuovere dal menu',
+      (tester) async {
+    final warnings = <LogRecord>[];
+    final sub = Logger.root.onRecord
+        .where((r) => r.level >= Level.WARNING)
+        .listen(warnings.add);
+    addTearDown(sub.cancel);
+    await pumpApp(tester, const Scaffold(body: SupportSection()), overrides: [
+      hostPlatformProvider.overrideWithValue(HostPlatform.linux),
+      appImagePathProvider.overrideWithValue('/home/u/WonderFlix.AppImage'),
+      removeDesktopEntryProvider
+          .overrideWithValue(() async => throw StateError('boom')),
+    ]);
+
+    await tester.tap(find.text('Rimuovi dal menu'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Impossibile rimuovere WonderFlix dal menu.'),
+        findsOneWidget);
+    expect(warnings, hasLength(1));
+  });
+
+  testWidgets('sezione Supporto: niente "Rimuovi dal menu" su Linux senza '
+      'AppImage', (tester) async {
+    await pumpApp(tester, const Scaffold(body: SupportSection()), overrides: [
+      hostPlatformProvider.overrideWithValue(HostPlatform.linux),
+      appImagePathProvider.overrideWithValue(null),
+    ]);
+    expect(find.text('Rimuovi dal menu'), findsNothing);
+    expect(find.text('Copia diagnostica'), findsOneWidget);
+  });
+
+  testWidgets('sezione Supporto: niente "Rimuovi dal menu" fuori da Linux',
+      (tester) async {
+    await pumpApp(tester, const Scaffold(body: SupportSection()), overrides: [
+      hostPlatformProvider.overrideWithValue(HostPlatform.windows),
+      appImagePathProvider.overrideWithValue('C:\\WonderFlix.AppImage'),
+    ]);
+    expect(find.text('Rimuovi dal menu'), findsNothing);
+    expect(find.text('Copia diagnostica'), findsOneWidget);
   });
 
   testWidgets('le sezioni sono nell\'ordine della decisione 1, ognuna col suo '

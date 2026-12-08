@@ -20,8 +20,10 @@ import '../core/platform/host_platform.dart';
 import '../core/platform/platform_info.dart';
 import '../core/storage/secret_service.dart';
 import '../core/storage/secret_service_dbus.dart';
+import '../core/system/desktop_entry.dart';
 import '../features/discord/discord_providers.dart';
 import '../features/player/player_providers.dart';
+import '../features/update/update_controller.dart';
 import 'window_setup.dart';
 
 final _log = Logger('startup');
@@ -82,6 +84,10 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
   // secondo, e non lancia mai.
   final Future<SecretServiceStatus?> keyring =
       linux ? prepareSecretService() : Future.value();
+  if (linux) {
+    final appImage = appImagePathFrom(environment());
+    if (appImage != null) unawaited(_installDesktopEntry(appImage));
+  }
   // Carica libmpv: va fatto prima di creare qualunque Player.
   MediaKit.ensureInitialized();
   await setupWindow(prefs);
@@ -120,6 +126,24 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
   } on Object catch (e) {
     _log.warning('SMTC non disponibile: $e');
     return false;
+  }
+}
+
+/// Mette l'AppImage nel menu del desktop, o ne aggiorna il percorso se è
+/// stata spostata (spec §8.3 dell'app per Linux). Non blocca l'avvio e non
+/// lancia: un errore finisce solo nel log.
+Future<void> _installDesktopEntry(String appImage) async {
+  try {
+    await installDesktopEntry(
+      appImagePath: appImage,
+      env: environment(),
+      iconBytes: () async =>
+          (await rootBundle.load('assets/brand/app_icon.png'))
+              .buffer
+              .asUint8List(),
+    );
+  } on Object catch (e) {
+    _log.warning('voce del menu non scritta: $e');
   }
 }
 

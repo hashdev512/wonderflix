@@ -8,8 +8,10 @@ import 'package:logging/logging.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme.dart';
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../ui/wf_buttons.dart';
+import '../update/update_controller.dart';
 import 'diagnostics.dart';
 
 final _log = Logger('diagnostics');
@@ -34,9 +36,28 @@ class SupportSection extends ConsumerWidget {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _removeFromMenu(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    String message;
+    try {
+      await ref.read(removeDesktopEntryProvider)();
+      message = l.settingsRemovedFromMenu;
+    } on Object catch (error, stack) {
+      _log.warning('voce del menu non rimossa', error, stack);
+      message = l.settingsRemoveFromMenuError;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    // Su Linux, da un'AppImage, l'app si mette da sola nel menu (spec §8.3
+    // dell'app per Linux): da qui la si toglie prima di cancellare il file.
+    final appImage = ref.watch(hostPlatformProvider) == HostPlatform.linux &&
+        ref.watch(appImagePathProvider) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -62,6 +83,17 @@ class SupportSection extends ConsumerWidget {
               ),
           ],
         ),
+        if (appImage) ...[
+          const SizedBox(height: 24),
+          Text(l.settingsRemoveFromMenuHint,
+              style: const TextStyle(color: WfColors.creamMuted)),
+          const SizedBox(height: 12),
+          WfButton.secondary(
+            label: l.settingsRemoveFromMenu,
+            icon: LucideIcons.listX,
+            onPressed: () => unawaited(_removeFromMenu(context, ref)),
+          ),
+        ],
       ],
     );
   }
