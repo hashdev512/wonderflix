@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/app/providers.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/features/settings/appearance_settings_section.dart';
 
 import '../../support/pump_app.dart';
@@ -20,6 +21,23 @@ void main() {
     await tester.tap(find.text('Ridotte'));
     await tester.pumpAndSettle();
     expect(prefs.getString('appearance.motion'), 'reduced');
+  });
+
+  testWidgets('su Linux: «Come il sistema» e il suggerimento del desktop',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(
+      tester,
+      const Scaffold(body: AppearanceSettingsSection()),
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        hostPlatformProvider.overrideWithValue(HostPlatform.linux),
+      ],
+    );
+    expect(find.text('Come il sistema'), findsOneWidget);
+    expect(find.text('Come Windows'), findsNothing);
+    expect(find.textContaining('desktop'), findsOneWidget);
   });
 
   testWidgets('la lingua dell\'app sta nella sezione e si salva', (tester) async {

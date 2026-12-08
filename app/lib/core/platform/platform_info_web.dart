@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 
 import 'browser_name.dart';
+import 'host_platform.dart';
 
 @JS('navigator.userAgent')
 external String get _userAgent;
@@ -14,3 +15,5 @@ Map<String, String> environment() => const {};
 String systemDescription() => _userAgent;
 
 bool get isAndroidTv => false;
+
+HostPlatform currentHostPlatform() => HostPlatform.web;

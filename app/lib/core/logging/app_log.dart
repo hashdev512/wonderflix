@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../device/dev_profile.dart';
+import '../platform/host_platform.dart';
+import '../platform/platform_info.dart' show currentHostPlatform;
 import 'redact.dart';
 import 'rotating_file_sink.dart';
 
@@ -82,15 +84,33 @@ String formatLogRecord(LogRecord record) {
 
 /// `%LocalAppData%\WonderFlix\logs`, oppure `logs-<profilo>` per un profilo
 /// di sviluppo (la cartella temporanea, se la variabile manca: Android).
-Directory logsDirectory({Map<String, String>? env}) {
-  final base = (env ?? Platform.environment)['LOCALAPPDATA'];
+/// Su Linux `$XDG_STATE_HOME/wonderflix/logs`, di default
+/// `~/.local/state/wonderflix/logs` (spec §6.5).
+Directory logsDirectory({Map<String, String>? env, HostPlatform? platform}) {
+  final vars = env ?? Platform.environment;
+  final folder = logsFolderFor(devProfile(vars));
+  if ((platform ?? currentHostPlatform()) == HostPlatform.linux) {
+    return Directory('${_linuxStateHome(vars)}/wonderflix/$folder');
+  }
+  final base = vars['LOCALAPPDATA'];
   final root = base == null || base.isEmpty ? Directory.systemTemp.path : base;
   final sep = Platform.pathSeparator;
-  return Directory('$root${sep}WonderFlix$sep${logsFolderFor(devProfile())}');
+  return Directory('$root${sep}WonderFlix$sep$folder');
+}
+
+/// `$XDG_STATE_HOME` se è un percorso assoluto (le specifiche XDG ignorano
+/// quelli relativi), altrimenti `$HOME/.local/state`.
+String _linuxStateHome(Map<String, String> env) {
+  final state = env['XDG_STATE_HOME'];
+  if (state != null && state.startsWith('/')) return state;
+  final home = env['HOME'];
+  if (home != null && home.isNotEmpty) return '$home/.local/state';
+  return Directory.systemTemp.path;
 }
 
 /// Sovrascritto in `main()` con il registro collegato al file. Di default
 /// (test) tiene solo gli errori in memoria.
 final appLogProvider = Provider<AppLog>((ref) => AppLog());
 
-final logsDirectoryProvider = Provider<Directory>((ref) => logsDirectory());
+final logsDirectoryProvider = Provider<Directory>(
+    (ref) => logsDirectory(platform: ref.watch(hostPlatformProvider)));

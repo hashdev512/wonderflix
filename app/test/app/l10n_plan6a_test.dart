@@ -14,5 +14,9 @@ void main() {
     expect(en.settingsAnimationsReduced, 'Reduced');
     expect(it.settingsAnimationsSystemWeb, 'Come il sistema');
     expect(en.settingsAnimationsSystemWeb, 'Same as system');
+    expect(it.settingsAnimationsSystemLinux, 'Come il sistema');
+    expect(en.settingsAnimationsSystemLinux, 'Same as system');
+    expect(it.settingsAnimationsHintLinux, contains('desktop'));
+    expect(en.settingsAnimationsHintLinux, contains('desktop'));
   });
 }

@@ -1,14 +1,8 @@
-import 'dart:ui' show PlatformDispatcher;
-
+import '../platform/host_platform.dart';
+import 'accessibility_animation_preference.dart';
 import 'animation_preference.dart';
-
-AnimationPreference createAnimationPreference() =>
-    _BrowserAnimationPreference();
 
 /// Nel browser vale `prefers-reduced-motion`, che Flutter passa come
 /// `disableAnimations`.
-class _BrowserAnimationPreference implements AnimationPreference {
-  @override
-  bool animationsEnabled() =>
-      !PlatformDispatcher.instance.accessibilityFeatures.disableAnimations;
-}
+AnimationPreference createAnimationPreference({HostPlatform? platform}) =>
+    AccessibilityAnimationPreference();

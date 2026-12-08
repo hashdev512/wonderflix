@@ -29,6 +29,7 @@ String profilesKeyFor(String? profile) => profile == null
     ? SecureProfileStore.defaultKey
     : '${SecureProfileStore.defaultKey}.$profile';
 
-/// Cartella dei log dentro `%LocalAppData%\WonderFlix`.
+/// Cartella dei log dentro `%LocalAppData%\WonderFlix` (su Linux
+/// `$XDG_STATE_HOME/wonderflix`).
 String logsFolderFor(String? profile) =>
     profile == null ? 'logs' : 'logs-$profile';

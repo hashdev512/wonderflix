@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../app/providers.dart';
 import '../../core/logging/app_log.dart';
+import '../../core/platform/host_platform.dart';
 import '../../core/platform/platform_info.dart';
 import '../../core/party_channel/party_channel_models.dart';
 import '../../core/social/social_models.dart';
@@ -64,12 +64,21 @@ String describePluginFeatures(Set<String> features) {
   return names.isEmpty ? 'nessuna' : names.join(', ');
 }
 
+/// Etichetta della riga del sistema nella diagnostica.
+String systemLabelFor(HostPlatform platform) => switch (platform) {
+      HostPlatform.windows => 'Windows',
+      HostPlatform.linux => 'Linux',
+      HostPlatform.androidTv => 'Android',
+      HostPlatform.web => 'Browser',
+    };
+
 /// Testo da incollare nelle richieste di aiuto. Non contiene dati
 /// dell'account; gli errori sono già senza segreti. L'host del server negli
 /// errori lo toglie [collectDiagnosticsProvider].
 String buildDiagnostics({
   required String appVersion,
-  required String windowsVersion,
+  required String systemLabel,
+  required String systemVersion,
   required String? serverVersion,
   required PlayerSettings player,
   required DiscordSettings discord,
@@ -80,7 +89,7 @@ String buildDiagnostics({
 }) {
   final buffer = StringBuffer()
     ..writeln('WonderFlix $appVersion')
-    ..writeln('${kIsWeb ? 'Browser' : 'Windows'}: $windowsVersion')
+    ..writeln('$systemLabel: $systemVersion')
     ..writeln('Jellyfin: ${serverVersion ?? 'non raggiungibile'}')
     ..writeln('Player: quality=${player.quality.name}, '
         'hardwareDecoding=${player.hardwareDecoding}, '
@@ -161,7 +170,8 @@ final collectDiagnosticsProvider =
           }
           return buildDiagnostics(
             appVersion: ref.read(clientInfoProvider).version,
-            windowsVersion: systemDescription(),
+            systemLabel: systemLabelFor(ref.read(hostPlatformProvider)),
+            systemVersion: systemDescription(),
             serverVersion: server,
             player: ref.read(playerSettingsProvider),
             discord: ref.read(discordSettingsProvider),
@@ -178,14 +188,17 @@ final processStarterProvider =
         (ref) => (executable, args) =>
             Process.start(executable, args, mode: ProcessStartMode.detached));
 
-/// Apre la cartella dei log in Esplora risorse.
+/// Apre la cartella dei log in Esplora risorse (su Linux nel file manager
+/// del desktop, con `xdg-open`).
 final openLogsFolderProvider =
     Provider<Future<void> Function()>((ref) => () async {
           final directory = ref.read(logsDirectoryProvider);
+          final opener = ref.read(hostPlatformProvider) == HostPlatform.linux
+              ? 'xdg-open'
+              : 'explorer.exe';
           try {
             directory.createSync(recursive: true);
-            await ref
-                .read(processStarterProvider)('explorer.exe', [directory.path]);
+            await ref.read(processStarterProvider)(opener, [directory.path]);
           } on Object catch (error) {
             _log.warning('cartella dei log non aperta: $error');
           }

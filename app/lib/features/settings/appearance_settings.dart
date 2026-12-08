@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/motion.dart';
 import '../../app/providers.dart';
+import '../../core/platform/host_platform.dart';
 import '../../core/system/animation_preference.dart';
 import '../../core/system/default_animation_preference.dart';
 
@@ -41,9 +42,11 @@ final motionSettingProvider =
 
 /// Sostituito nei test.
 final animationPreferenceProvider =
-    Provider<AnimationPreference>((ref) => createAnimationPreference());
+    Provider<AnimationPreference>((ref) =>
+        createAnimationPreference(platform: ref.watch(hostPlatformProvider)));
 
-/// "Effetti di animazione" di Windows; [refresh] al ritorno del focus.
+/// "Effetti di animazione" di Windows (su Linux la preferenza del desktop);
+/// [refresh] al ritorno del focus.
 class SystemAnimationsController extends Notifier<bool> {
   @override
   bool build() => ref.watch(animationPreferenceProvider).animationsEnabled();

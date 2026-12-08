@@ -415,6 +415,8 @@
   "settingsAnimationsSystem": "Come Windows",
   "settingsAnimationsSystemWeb": "Come il sistema",
   "settingsAnimationsHintWeb": "«Come il sistema» segue la preferenza «riduci movimento» del sistema, letta dal browser. Con «Ridotte» restano solo dissolvenze brevi.",
+  "settingsAnimationsSystemLinux": "Come il sistema",
+  "settingsAnimationsHintLinux": "«Come il sistema» riduce le animazioni se sono spente nelle impostazioni del desktop: in KDE «Velocità delle animazioni» su «Istantanea», in GNOME «Animazioni» disattivate. Con «Ridotte» restano solo dissolvenze brevi.",
   "settingsAnimationsFull": "Complete",
   "settingsAnimationsReduced": "Ridotte",
   "previewResume": "Riprendi",

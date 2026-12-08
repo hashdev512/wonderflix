@@ -364,6 +364,8 @@
   "settingsAnimationsSystem": "Same as Windows",
   "settingsAnimationsSystemWeb": "Same as system",
   "settingsAnimationsHintWeb": "“Same as system” follows the system’s “reduce motion” preference, as read by the browser. “Reduced” keeps only short fades.",
+  "settingsAnimationsSystemLinux": "Same as system",
+  "settingsAnimationsHintLinux": "“Same as system” reduces animations when they’re turned off in the desktop settings: “Animation speed” set to “Instant” in KDE, “Animations” off in GNOME. “Reduced” keeps only short fades.",
   "settingsAnimationsFull": "Full",
   "settingsAnimationsReduced": "Reduced",
   "previewResume": "Resume",

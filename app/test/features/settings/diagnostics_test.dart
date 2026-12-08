@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/core/logging/app_log.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/core/social/social_models.dart';
 import 'package:wonderflix/core/syncplay/syncplay_models.dart';
 import 'package:wonderflix/features/discord/discord_settings.dart';
@@ -27,7 +28,8 @@ void main() {
     expect(
         buildDiagnostics(
           appVersion: '0.1.0',
-          windowsVersion: '"Windows 11 Pro" 10.0 (Build 26200)',
+          systemLabel: 'Windows',
+          systemVersion: '"Windows 11 Pro" 10.0 (Build 26200)',
           serverVersion: '10.11.9',
           player: const PlayerSettings(),
           discord: const DiscordSettings(showPoster: false),
@@ -45,10 +47,33 @@ void main() {
         'riga 2\n');
   });
 
+  test('buildDiagnostics: riga del sistema su Linux', () {
+    final text = buildDiagnostics(
+      appVersion: '0.1.0',
+      systemLabel: 'Linux',
+      systemVersion: 'CachyOS · KDE · wayland · 7.3.8-1-cachyos',
+      serverVersion: '10.11.9',
+      player: const PlayerSettings(),
+      discord: const DiscordSettings(),
+      recentErrors: const [],
+    );
+    expect(text,
+        startsWith('WonderFlix 0.1.0\n'
+            'Linux: CachyOS · KDE · wayland · 7.3.8-1-cachyos\n'));
+  });
+
+  test('systemLabelFor: un nome per ogni piattaforma', () {
+    expect(systemLabelFor(HostPlatform.windows), 'Windows');
+    expect(systemLabelFor(HostPlatform.linux), 'Linux');
+    expect(systemLabelFor(HostPlatform.web), 'Browser');
+    expect(systemLabelFor(HostPlatform.androidTv), 'Android');
+  });
+
   test('buildDiagnostics: server irraggiungibile, nessun errore', () {
     final text = buildDiagnostics(
       appVersion: '0.1.0',
-      windowsVersion: 'w',
+      systemLabel: 'Windows',
+      systemVersion: 'w',
       serverVersion: null,
       player: const PlayerSettings(),
       discord: const DiscordSettings(),
@@ -59,7 +84,9 @@ void main() {
   });
 
   Future<ProviderContainer> container(FakeSystemApi system,
-      {FakePartyChannelApi? channelApi, FakeSocialApi? socialApi}) async {
+      {FakePartyChannelApi? channelApi,
+      FakeSocialApi? socialApi,
+      HostPlatform platform = HostPlatform.windows}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final log = AppLog()
@@ -72,6 +99,7 @@ void main() {
       clientInfoProvider.overrideWithValue(testClientInfo),
       systemApiProvider.overrideWithValue(system),
       appLogProvider.overrideWithValue(log),
+      hostPlatformProvider.overrideWithValue(platform),
       partyChannelApiProvider
           .overrideWithValue(channelApi ?? FakePartyChannelApi()),
       socialApiProvider.overrideWithValue(socialApi ?? FakeSocialApi()),
@@ -89,6 +117,13 @@ void main() {
     expect(text, contains('[player] boom'));
   });
 
+  test('collectDiagnostics: su Linux la riga del sistema dice Linux',
+      () async {
+    final c = await container(FakeSystemApi(), platform: HostPlatform.linux);
+    final text = await c.read(collectDiagnosticsProvider)();
+    expect(text, startsWith('WonderFlix 0.0.1\nLinux: '));
+  });
+
   test('collectDiagnostics: l\'host del server negli errori diventa <server>',
       () async {
     final c = await container(FakeSystemApi());
@@ -103,25 +138,45 @@ void main() {
     expect(text, contains('Jellyfin: non raggiungibile\n'));
   });
 
-  test('openLogsFolder: crea la cartella e la apre con Esplora risorse',
-      () async {
-    final temp = Directory.systemTemp.createTempSync('wonderflix_logs_');
-    addTearDown(() => temp.deleteSync(recursive: true));
-    final logs = Directory('${temp.path}${Platform.pathSeparator}logs');
+  Future<List<List<String>>> openLogs(
+      HostPlatform platform, Directory logs) async {
     final started = <List<String>>[];
     final c = ProviderContainer.test(overrides: [
+      hostPlatformProvider.overrideWithValue(platform),
       logsDirectoryProvider.overrideWithValue(logs),
       processStarterProvider.overrideWithValue((executable, args) async {
         started.add([executable, ...args]);
         return null;
       }),
     ]);
-
     await c.read(openLogsFolderProvider)();
+    return started;
+  }
+
+  test('openLogsFolder: crea la cartella e la apre con Esplora risorse',
+      () async {
+    final temp = Directory.systemTemp.createTempSync('wonderflix_logs_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final logs = Directory('${temp.path}${Platform.pathSeparator}logs');
+
+    final started = await openLogs(HostPlatform.windows, logs);
 
     expect(logs.existsSync(), isTrue);
     expect(started, [
       ['explorer.exe', logs.path],
+    ]);
+  });
+
+  test('openLogsFolder: su Linux la apre con xdg-open', () async {
+    final temp = Directory.systemTemp.createTempSync('wonderflix_logs_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final logs = Directory('${temp.path}${Platform.pathSeparator}logs');
+
+    final started = await openLogs(HostPlatform.linux, logs);
+
+    expect(logs.existsSync(), isTrue);
+    expect(started, [
+      ['xdg-open', logs.path],
     ]);
   });
 
@@ -150,7 +205,8 @@ void main() {
   test('buildDiagnostics: riga del watch party', () {
     final text = buildDiagnostics(
       appVersion: '0.1.0',
-      windowsVersion: 'w',
+      systemLabel: 'Windows',
+      systemVersion: 'w',
       serverVersion: '10.11.9',
       player: const PlayerSettings(),
       discord: const DiscordSettings(),
@@ -186,7 +242,8 @@ void main() {
   test('buildDiagnostics: riga del plugin del watch party', () {
     final text = buildDiagnostics(
       appVersion: '0.1.0',
-      windowsVersion: 'w',
+      systemLabel: 'Windows',
+      systemVersion: 'w',
       serverVersion: '10.11.9',
       player: const PlayerSettings(),
       discord: const DiscordSettings(),
@@ -230,7 +287,8 @@ void main() {
   test('buildDiagnostics: riga delle funzioni del plugin', () {
     final text = buildDiagnostics(
       appVersion: '0.1.0',
-      windowsVersion: 'w',
+      systemLabel: 'Windows',
+      systemVersion: 'w',
       serverVersion: '10.11.9',
       player: const PlayerSettings(),
       discord: const DiscordSettings(),

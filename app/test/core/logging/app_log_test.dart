@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:wonderflix/core/logging/app_log.dart';
 import 'package:wonderflix/core/logging/rotating_file_sink.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 
 void main() {
   test('formato: data, livello, nome, messaggio, errore', () {
@@ -60,9 +61,40 @@ void main() {
   test('cartella dei log: separatore della piattaforma, temporanea senza '
       'LOCALAPPDATA', () {
     final sep = Platform.pathSeparator;
-    expect(logsDirectory(env: const {}).path,
+    const windows = HostPlatform.windows;
+    expect(logsDirectory(env: const {}, platform: windows).path,
         '${Directory.systemTemp.path}${sep}WonderFlix${sep}logs');
-    expect(logsDirectory(env: const {'LOCALAPPDATA': 'base'}).path,
+    expect(
+        logsDirectory(env: const {'LOCALAPPDATA': 'base'}, platform: windows)
+            .path,
         'base${sep}WonderFlix${sep}logs');
+    expect(
+        logsDirectory(
+                env: const {'LOCALAPPDATA': 'base', 'WONDERFLIX_PROFILE': 'b'},
+                platform: windows)
+            .path,
+        'base${sep}WonderFlix${sep}logs-b');
+  });
+
+  test('cartella dei log su Linux: XDG_STATE_HOME, poi ~/.local/state', () {
+    const linux = HostPlatform.linux;
+    expect(logsDirectory(env: const {'XDG_STATE_HOME': '/s'}, platform: linux)
+            .path,
+        '/s/wonderflix/logs');
+    expect(logsDirectory(env: const {'HOME': '/h'}, platform: linux).path,
+        '/h/.local/state/wonderflix/logs');
+    // Per le specifiche XDG un percorso relativo non vale.
+    expect(
+        logsDirectory(
+                env: const {'XDG_STATE_HOME': 'rel', 'HOME': '/h'},
+                platform: linux)
+            .path,
+        '/h/.local/state/wonderflix/logs');
+    expect(
+        logsDirectory(
+                env: const {'XDG_STATE_HOME': '/s', 'WONDERFLIX_PROFILE': 'b'},
+                platform: linux)
+            .path,
+        '/s/wonderflix/logs-b');
   });
 }

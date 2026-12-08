@@ -8,6 +8,7 @@ import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/app/theme.dart';
 import 'package:wonderflix/config/app_config.dart';
 import 'package:wonderflix/core/platform/device_kind.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/core/platform/tv_provider.dart';
 import 'package:wonderflix/features/home/hero_carousel.dart';
 import 'package:wonderflix/features/library/server_events_binding.dart';
@@ -37,6 +38,9 @@ List<Override> _baseOverrides(
       // direbbe "telefono".
       if (!overrides.any((override) => override.origin == deviceKindProvider))
         deviceKindProvider.overrideWithValue(tv ? DeviceKind.tv : DeviceKind.pc),
+      // I testi di Windows, qualunque sia il sistema che fa girare i test.
+      if (!overrides.any((override) => override.origin == hostPlatformProvider))
+        hostPlatformProvider.overrideWithValue(HostPlatform.windows),
       // La configurazione di prova. Un test può sostituirla negli [overrides]
       // (per esempio senza `supportUrl`): due override dello stesso provider
       // farebbero lanciare il container.

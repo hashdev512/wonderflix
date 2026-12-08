@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../admin/admin_kit.dart';
 import 'appearance_settings.dart';
@@ -19,6 +19,19 @@ class AppearanceSettingsSection extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final setting = ref.watch(motionSettingProvider);
     final locale = ref.watch(localeProvider);
+    final (systemLabel, systemHint) = switch (ref.watch(hostPlatformProvider)) {
+      HostPlatform.web => (
+          l.settingsAnimationsSystemWeb,
+          l.settingsAnimationsHintWeb
+        ),
+      HostPlatform.linux => (
+          l.settingsAnimationsSystemLinux,
+          l.settingsAnimationsHintLinux
+        ),
+      HostPlatform.windows ||
+      HostPlatform.androidTv =>
+        (l.settingsAnimationsSystem, l.settingsAnimationsHint),
+    };
     return AdminList(
       children: [
         SettingsRow(
@@ -43,8 +56,7 @@ class AppearanceSettingsSection extends ConsumerWidget {
         ),
         SettingsRow(
           label: l.settingsAnimations,
-          hint:
-              kIsWeb ? l.settingsAnimationsHintWeb : l.settingsAnimationsHint,
+          hint: systemHint,
           wideTrailing: true,
           trailing: SegmentedButton<MotionSetting>(
             key: const Key('appearance-motion'),
@@ -52,9 +64,7 @@ class AppearanceSettingsSection extends ConsumerWidget {
             segments: [
               ButtonSegment(
                   value: MotionSetting.system,
-                  label: Text(kIsWeb
-                      ? l.settingsAnimationsSystemWeb
-                      : l.settingsAnimationsSystem)),
+                  label: Text(systemLabel)),
               ButtonSegment(
                   value: MotionSetting.full,
                   label: Text(l.settingsAnimationsFull)),
