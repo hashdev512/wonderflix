@@ -161,7 +161,7 @@ Sul PC Linux (CachyOS, KDE, Wayland) con l'AppImage della build locale. Poi un A
 - [ ] Discord Rich Presence attiva e disattivata (Discord nativo; se c'è, anche Flatpak).
 - [ ] Notifiche del desktop (invito a un party, una notifica del server): compaiono con il nome WonderFlix, il clic apre la schermata giusta.
 - [ ] Portachiavi: con KWallet chiuso (o dopo un riavvio) l'accesso resta salvato; senza nessun portachiavi l'app avvisa "Serve un portachiavi" e non va in crash.
-- [ ] Aggiornamento da una versione vecchia: un AppImage più vecchio trova la release, *Aggiorna* sostituisce il file, l'app si riapre una sola volta con la versione nuova; il collegamento nel menu funziona ancora. AppImage in una cartella non scrivibile: *Aggiorna* apre la pagina della release.
+- [ ] Aggiornamento da una versione vecchia: un AppImage più vecchio trova la release, *Aggiorna* sostituisce il file, l'app si riapre una sola volta con la versione nuova; il collegamento nel menu funziona ancora. AppImage in una cartella non scrivibile: *Aggiorna* apre la pagina della release. Sostituzione che non riesce (per esempio `sudo chattr +i` sull'AppImage, da togliere dopo con `chattr -i`): la barra, o la schermata bloccante, passa ad "Apri la pagina della release" senza riprovare.
 - [ ] Decodifica hardware: con un 4K HEVC o AV1 nel log di mpv c'è `vaapi` (Radeon/Intel con Mesa), e la CPU resta bassa.
 - [ ] Animazioni: Impostazioni → "Come il sistema"; con "Velocità delle animazioni" di Plasma su "Istantanea" le animazioni si riducono, rimesse normali tornano.
 - [ ] "Copia diagnostica" ha la riga "Linux: <distribuzione> · KDE · wayland · <kernel>"; "Apri cartella dei log" apre `~/.local/state/wonderflix/logs` nel file manager.

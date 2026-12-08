@@ -48,7 +48,7 @@ La build si fa in CI su **Ubuntu 24.04** (glibc 2.39, libmpv 0.37 con `libmpv.so
 
 Ubuntu 22.04 resterebbe fuori: ha libmpv 0.34 (`libmpv.so.1`) e ffmpeg 4.4. Si accetta.
 
-Dal sistema servono solo cose presenti su ogni desktop: GTK 3, Mesa/driver grafici, libsecret con un portachiavi (KWallet o GNOME Keyring), libnotify.
+Dal sistema servono solo cose presenti su ogni desktop: GTK 3, Mesa/driver grafici, libva, il loader di Vulkan, PipeWire/ALSA/libpulse. libsecret e libnotify sono nell'AppImage (§8.2); dal sistema servono i servizi con cui parlano: un portachiavi (KWallet o GNOME Keyring) per salvare l'accesso e un demone delle notifiche.
 
 ## 4. Runner Linux
 
@@ -182,8 +182,13 @@ Versioni fisse per `linuxdeploy` e `appimagetool`, con checksum verificato nello
 
 `linuxdeploy` copia libmpv e le sue dipendenze (ffmpeg, libass, libplacebo…) e salta quelle della sua lista di esclusione (glibc, libGL, X11, ecc.). In più si escludono a mano, perché vanno prese dal sistema:
 - GTK 3, GLib, Cairo, Pango: devono essere quelle del tema del desktop;
-- libsecret, libnotify;
 - libva, libva-drm, libdrm, libvulkan: devono andare d'accordo con i driver del sistema, se no VA-API non parte.
+
+libsecret e libnotify invece sono incluse: sono client D-Bus (protocolli stabili) e i plugin di Flutter le chiedono come `NEEDED`, quindi su un sistema che non le ha l'app si fermerebbe prima di `main()`. Incluse, al massimo manca il servizio (portachiavi, notifiche) e l'app lo dice.
+
+Al contrario, `libjack.so.0` è nella lista di esclusione di linuxdeploy ma si include lo stesso (`--library`): libavdevice di Ubuntu la chiede, e Arch e Fedora minimali non l'hanno (con PipeWire arriva solo con `pipewire-jack`). WonderFlix non usa mai JACK.
+
+La CI estrae l'AppImage e fa girare `ldd` su tutti i suoi ELF dentro container `archlinux:latest` e `fedora:latest` con solo un desktop minimale (GTK 3, Mesa/libglvnd, libva, loader di Vulkan, PipeWire/ALSA/libpulse): una libreria "not found" ferma la CI (`app/linux/packaging/check_appimage_libs.sh`).
 
 Dimensione attesa: 80–100 MB. Da misurare e riportare nel piano.
 

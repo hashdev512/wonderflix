@@ -8,9 +8,10 @@
 # Produce dist/WonderFlix-X.Y.Z-x86_64.AppImage e il suo .sha256
 # ("<hash>  <nome>", come l'exe e l'APK; lo legge parseSha256File).
 #
-# Serve sul sistema: curl, sha256sum, readelf, ldd, pkg-config (o ldconfig) e
-# libmpv. FUSE non serve: gli strumenti girano con --appimage-extract-and-run.
-# desktop-file-validate e mksquashfs sono dentro appimagetool.
+# Serve sul sistema: curl, sha256sum, readelf, ldd, ldconfig, pkg-config
+# (facoltativo) e libmpv. FUSE non serve: gli strumenti girano con
+# --appimage-extract-and-run. desktop-file-validate e mksquashfs sono dentro
+# appimagetool.
 #
 # ATTENZIONE: le librerie incluse (libmpv, ffmpeg, ...) sono quelle del sistema
 # su cui gira lo script. Su CachyOS sono compilate per CPU recenti (repo znver4)
@@ -133,9 +134,16 @@ if command -v pkg-config >/dev/null && pkg-config --exists mpv; then
     LIBMPV="$candidate"
   fi
 fi
+ldconfig_bin="$(command -v ldconfig || echo /sbin/ldconfig)"
+# Il percorso di $1 (un soname) dalla cache di ldconfig, o niente. awk legge
+# tutto senza "exit": uscendo prima chiuderebbe la pipe, ldconfig morirebbe di
+# SIGPIPE e con pipefail lo script si fermerebbe senza un messaggio.
+find_library() {
+  "$ldconfig_bin" -p | awk -v name="$1" \
+    '$1 == name && /x86-64/ && !found { print $NF; found = 1 }'
+}
 if [[ -z "$LIBMPV" ]]; then
-  ldconfig_bin="$(command -v ldconfig || echo /sbin/ldconfig)"
-  LIBMPV="$("$ldconfig_bin" -p | awk '/libmpv\.so\.2 .*x86-64/ { print $NF; exit }')"
+  LIBMPV="$(find_library libmpv.so.2)"
 fi
 [[ -n "$LIBMPV" && -e "$LIBMPV" ]] || die "libmpv.so.2 non trovata (pacchetto libmpv-dev o mpv)"
 echo "libmpv: $LIBMPV"
@@ -156,6 +164,25 @@ if [[ -e "$APPDIR/usr/bin/lib/libdartjni.so" ]]; then
   rm -f "$APPDIR/usr/bin/lib/libdartjni.so"
 fi
 
+# --- Librerie della lista di esclusione da includere lo stesso ---------------
+# libjack.so.0 è nella lista di esclusione di linuxdeploy (deve andare
+# d'accordo col server JACK), ma libavdevice di Ubuntu (e di Arch) la chiede
+# come NEEDED, e su Arch e Fedora minimali non c'è (con PipeWire arriva solo
+# col pacchetto pipewire-jack): l'app non partirebbe. WonderFlix non usa mai
+# JACK (l'audio va a PipeWire/PulseAudio), quindi la copia inclusa (con la sua
+# libdb) serve solo a far caricare libavdevice. --library la copia anche se è
+# esclusa. Il controllo con Arch e Fedora minimali è check_appimage_libs.sh.
+FORCE_LIBRARIES=(libjack.so.0)
+force_args=()
+for soname in "${FORCE_LIBRARIES[@]}"; do
+  lib_path="$(find_library "$soname")"
+  if [[ -n "$lib_path" ]]; then
+    force_args+=("--library=$lib_path")
+  else
+    echo "$soname non c'è sul sistema: non si include"
+  fi
+done
+
 # --- Librerie con linuxdeploy ------------------------------------------------
 # Escluse a mano, oltre alla lista di linuxdeploy (glibc, libGL/EGL, libgbm,
 # X11/xcb, libwayland-client, libasound, libfontconfig/freetype/harfbuzz,
@@ -164,7 +191,12 @@ fi
 #    fontconfig, freetype: devono essere quelle del tema del desktop.
 #  - libepoxy, libwayland-*, libxkbcommon: le usa GTK 3 (che sul sistema c'è
 #    per forza) e sono legate ai driver grafici o al compositor.
-#  - libsecret, libnotify: parlano con servizi del desktop.
+#  - libsecret e libnotify NON sono escluse: sono client D-Bus (parlano col
+#    Secret Service e col demone delle notifiche, protocolli stabili) e i
+#    plugin di Flutter le chiedono come NEEDED. Se mancassero sul sistema
+#    (Arch o Fedora minimali non le hanno sempre) l'app si fermerebbe prima di
+#    main(), senza un messaggio; incluse, al massimo manca il servizio e l'app
+#    lo dice.
 #  - libva*, libdrm*, libvulkan*: devono andare d'accordo con i driver del
 #    sistema, se no VA-API e Vulkan non partono.
 #  - libstdc++ e libgcc_s: già nella lista di linuxdeploy, ripetute qui per
@@ -182,7 +214,6 @@ EXCLUDE_PATTERNS=(
   'libatk-1.0.so*' 'libatk-bridge-2.0.so*' 'libatspi.so*'
   'libharfbuzz*.so*' 'libfontconfig.so*' 'libfreetype.so*'
   'libepoxy.so*' 'libwayland-*.so*' 'libxkbcommon*.so*'
-  'libsecret-1.so*' 'libnotify.so*'
   'libva.so*' 'libva-*.so*' 'libdrm.so*' 'libdrm_*.so*' 'libvulkan.so*'
   'libstdc++.so*' 'libgcc_s.so*'
   'libflutter_linux_gtk.so' 'lib*_plugin.so' 'libapp.so'
@@ -215,6 +246,7 @@ mv "$APPDIR/usr/bin/wonderflix" "$WORK/wonderflix.tmp"
 NO_STRIP=1 "$LINUXDEPLOY" --appimage-extract-and-run \
   --appdir="$APPDIR" \
   --library="$LIBMPV" \
+  "${force_args[@]}" \
   "${deps_only_args[@]}" \
   "${exclude_args[@]}"
 mv "$WORK/wonderflix.tmp" "$APPDIR/usr/bin/wonderflix"
@@ -269,7 +301,7 @@ ln -sf "$APP_ID.png" "$APPDIR/.DirIcon"
 
 # --- Controlli sull'AppDir ---------------------------------------------------
 # 1. Nessuna libreria vietata in usr/lib (spec §8.2, rischi §11).
-FORBIDDEN_RE='^lib(gtk|gdk|glib|gobject|gio|gmodule|gthread|cairo|pango|atk|atspi|harfbuzz|fontconfig|freetype|epoxy|wayland|xkbcommon|secret|notify|va|drm|vulkan|GL|EGL|GLX|GLdispatch|gbm|stdc\+\+|gcc_s|c|m|dl|pthread|rt)([-_.0-9]|$)'
+FORBIDDEN_RE='^lib(gtk|gdk|glib|gobject|gio|gmodule|gthread|cairo|pango|atk|atspi|harfbuzz|fontconfig|freetype|epoxy|wayland|xkbcommon|va|drm|vulkan|GL|EGL|GLX|GLdispatch|gbm|stdc\+\+|gcc_s|c|m|dl|pthread|rt)([-_.0-9]|$)'
 bundled="$(find "$APPDIR/usr/lib" -maxdepth 1 -name '*.so*' -printf '%f\n' | sort)"
 [[ -n "$bundled" ]] || die "usr/lib è vuota: linuxdeploy non ha copiato libmpv"
 forbidden="$(grep -E "$FORBIDDEN_RE" <<<"$bundled" || true)"

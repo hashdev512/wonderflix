@@ -97,6 +97,13 @@ jobs:
 
       - run: bash linux/packaging/build_appimage.sh 0.0.0-ci
 
+      # L'AppImage estratta, con ldd dentro Arch e Fedora con solo un desktop
+      # minimale (GTK 3, Mesa/libglvnd, libva, Vulkan, PipeWire/ALSA/libpulse;
+      # l'elenco è nello script): una libreria che manca fermerebbe l'app
+      # prima di main(). Fallisce con l'elenco delle librerie mancanti.
+      - name: Librerie su Arch e Fedora minimali
+        run: bash linux/packaging/check_appimage_libs.sh dist/WonderFlix-0.0.0-ci-x86_64.AppImage arch fedora
+
       - uses: actions/upload-artifact@v4
         with:
           name: wonderflix-linux
