@@ -143,7 +143,9 @@ Ogni release ha anche `WonderFlix-X.Y.Z-x86_64.AppImage` e `WonderFlix-X.Y.Z-x86
 
 ### 7.2 Installazione
 
-Il runtime dell'AppImage mette in `$APPIMAGE` il percorso del file. Il flusso:
+Il runtime dell'AppImage mette in `$APPIMAGE` il percorso del file e in `$APPDIR` la cartella montata. Le due variabili passano a tutti i processi figli: avviata da un terminale dentro un'altra AppImage (es. un IDE), l'app vedrebbe quelle dell'altra, e riscriverebbe il collegamento nel menu (§8.3) o rinominerebbe l'aggiornamento sopra quel file. Quindi l'app gira da un'AppImage solo se `APPIMAGE` e `APPDIR` ci sono, l'eseguibile (`Platform.resolvedExecutable`) sta dentro `APPDIR` (risolto) e in `APPDIR` c'è `it.wonderflix.WonderFlix.desktop` (lo mette lo script del pacchetto, §8.1). La scelta è una funzione pura, provata nei test (`core/system/running_appimage.dart`).
+
+Il flusso:
 
 1. Il download va nella cartella temporanea, come su Windows (`/tmp/WonderFlix`), e si verifica lo SHA-256 come oggi. La pulizia dei file vecchi tocca solo quella cartella: mai la cartella dell'AppImage, dove c'è il file in uso, col nome di una versione più vecchia.
 2. "Aggiorna": copia accanto a `$APPIMAGE` come `.wonderflix-update.part` (stesso filesystem: la rinomina dopo è atomica), `chmod 755`, rinomina sopra `$APPIMAGE`.

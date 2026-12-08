@@ -21,9 +21,9 @@ import '../core/platform/platform_info.dart';
 import '../core/storage/secret_service.dart';
 import '../core/storage/secret_service_dbus.dart';
 import '../core/system/desktop_entry.dart';
+import '../core/system/running_appimage.dart';
 import '../features/discord/discord_providers.dart';
 import '../features/player/player_providers.dart';
-import '../features/update/update_controller.dart';
 import 'window_setup.dart';
 
 final _log = Logger('startup');
@@ -85,7 +85,7 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
   final Future<SecretServiceStatus?> keyring =
       linux ? prepareSecretService() : Future.value();
   if (linux) {
-    final appImage = appImagePathFrom(environment());
+    final appImage = runningAppImagePath();
     if (appImage != null) unawaited(_installDesktopEntry(appImage));
   }
   // Carica libmpv: va fatto prima di creare qualunque Player.

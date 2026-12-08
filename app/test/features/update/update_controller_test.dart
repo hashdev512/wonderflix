@@ -608,13 +608,6 @@ void main() {
     expect(target(HostPlatform.androidTv, tv: true), UpdateTarget.tv);
   });
 
-  test('APPIMAGE: assente o vuota vale null', () {
-    expect(appImagePathFrom(const {}), isNull);
-    expect(appImagePathFrom(const {'APPIMAGE': ''}), isNull);
-    expect(appImagePathFrom(const {'APPIMAGE': '/home/u/WonderFlix.AppImage'}),
-        '/home/u/WonderFlix.AppImage');
-  });
-
   test('controlli: su Linux senza APPIMAGE mai, anche in release', () {
     bool enabled(HostPlatform platform,
             {String? appImage, bool release = true}) =>

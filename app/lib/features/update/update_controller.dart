@@ -10,8 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
 import '../../core/platform/host_platform.dart';
-import '../../core/platform/platform_info.dart';
 import '../../core/platform/tv_provider.dart';
+import '../../core/system/running_appimage.dart';
 import 'appimage_installer.dart';
 import 'github_releases_api.dart';
 import 'release_info.dart';
@@ -77,17 +77,11 @@ final updateTargetProvider = Provider<UpdateTarget>((ref) {
   };
 });
 
-/// Il percorso dell'AppImage, che il suo runtime mette in `APPIMAGE`.
-/// Assente o vuoto: l'app non gira da un'AppImage.
-String? appImagePathFrom(Map<String, String> env) {
-  final path = env['APPIMAGE'];
-  return path == null || path.isEmpty ? null : path;
-}
-
-/// Solo su Linux; altrove `null`.
+/// Il percorso della nostra AppImage, se l'app gira da lì
+/// ([runningAppImagePathFrom]). Solo su Linux; altrove `null`.
 final appImagePathProvider = Provider<String?>((ref) =>
     ref.watch(hostPlatformProvider) == HostPlatform.linux
-        ? appImagePathFrom(environment())
+        ? runningAppImagePath()
         : null);
 
 /// Build release, o una di sviluppo con
