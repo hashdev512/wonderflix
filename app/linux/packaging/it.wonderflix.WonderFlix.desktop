@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WonderFlix
+Exec=wonderflix %U
+Icon=it.wonderflix.WonderFlix
+StartupWMClass=it.wonderflix.WonderFlix
+Categories=AudioVideo;Video;Player;
+Terminal=false

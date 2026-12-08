@@ -1,0 +1,9 @@
+#!/bin/sh
+# Punto d'ingresso dell'AppImage: avvia il bundle di Flutter in usr/bin.
+# Il runtime dell'AppImage imposta APPDIR (la cartella montata o estratta) e
+# APPIMAGE (il percorso del file). Non si tocca LD_LIBRARY_PATH: le librerie
+# incluse si trovano col RUNPATH ($ORIGIN/...), così i programmi avviati
+# dall'app (xdg-open, il browser, la nuova versione dopo un aggiornamento)
+# usano solo le librerie del sistema.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "${APPDIR:-$HERE}/usr/bin/wonderflix" "$@"
