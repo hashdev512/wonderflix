@@ -26,7 +26,8 @@ class DBusSecretServiceBus implements SecretServiceBus {
 }
 
 /// All'avvio su Linux, prima della prima lettura dei profili: vedi
-/// [ensureSecretService]. Mai più di [timeout], così l'avvio non resta
+/// [ensureSecretService], che aspetta il portachiavi fino a [wait]. Mai più
+/// di [timeout] (di default [wait] più un secondo), così l'avvio non resta
 /// appeso a un bus che non risponde; `null` se il bus di sessione non c'è o
 /// non risponde in tempo. Non lancia mai.
 ///
@@ -34,13 +35,14 @@ class DBusSecretServiceBus implements SecretServiceBus {
 /// di sessione e si chiude alla fine.
 Future<SecretServiceStatus?> prepareSecretService({
   DBusClient? client,
-  Duration timeout = const Duration(seconds: 4),
+  Duration wait = secretServiceFullWait,
+  Duration? timeout,
 }) async {
   DBusClient? bus;
   try {
     bus = client ?? DBusClient.session();
-    return await ensureSecretService(DBusSecretServiceBus(bus))
-        .timeout(timeout);
+    return await ensureSecretService(DBusSecretServiceBus(bus), wait: wait)
+        .timeout(timeout ?? wait + const Duration(seconds: 1));
   } on TimeoutException {
     _log.warning('il bus di sessione non risponde: portachiavi non '
         'controllato');

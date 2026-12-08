@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/core/storage/secret_service.dart';
 
 /// Bus di sessione finto: [owned] sono i nomi con un proprietario,
@@ -109,5 +110,82 @@ void main() {
     expect(await ensureSecretService(bus, delay: noWait),
         SecretServiceStatus.missing);
     expect(bus.started, isEmpty);
+  });
+
+  group('attesa ricordata', () {
+    final now = DateTime(2026, 12, 8, 12);
+    late SharedPreferences prefs;
+    late List<Duration> asked;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      asked = [];
+    });
+
+    Future<SecretServiceStatus?> Function(Duration) answer(
+            SecretServiceStatus? status) =>
+        (wait) async {
+          asked.add(wait);
+          return status;
+        };
+
+    Future<SecretServiceStatus?> run(SecretServiceStatus? status,
+            {DateTime? at}) =>
+        prepareSecretServiceRemembering(prefs,
+            prepare: answer(status), now: () => at ?? now);
+
+    test('la prima volta: attesa intera', () async {
+      expect(await run(SecretServiceStatus.started),
+          SecretServiceStatus.started);
+      expect(asked, [secretServiceFullWait]);
+      expect(prefs.getInt(keyringMissingAtKey), isNull);
+    });
+
+    test('portachiavi mancato: si ricorda, e per una settimana si aspetta '
+        'poco', () async {
+      await run(SecretServiceStatus.missing);
+      expect(prefs.getInt(keyringMissingAtKey), now.millisecondsSinceEpoch);
+
+      await run(SecretServiceStatus.missing,
+          at: now.add(const Duration(days: 6)));
+      expect(asked, [secretServiceFullWait, secretServiceShortWait]);
+      // La data non si sposta: dopo una settimana si riprova per intero.
+      expect(prefs.getInt(keyringMissingAtKey), now.millisecondsSinceEpoch);
+
+      await run(SecretServiceStatus.missing,
+          at: now.add(const Duration(days: 8)));
+      expect(asked.last, secretServiceFullWait);
+      expect(prefs.getInt(keyringMissingAtKey),
+          now.add(const Duration(days: 8)).millisecondsSinceEpoch);
+    });
+
+    test('portachiavi tornato: si dimentica il mancato', () async {
+      await run(SecretServiceStatus.missing);
+      for (final status in [
+        SecretServiceStatus.running,
+        SecretServiceStatus.started,
+        SecretServiceStatus.activatable,
+      ]) {
+        await prefs.setInt(keyringMissingAtKey, now.millisecondsSinceEpoch);
+        await run(status, at: now.add(const Duration(minutes: 1)));
+        expect(prefs.getInt(keyringMissingAtKey), isNull, reason: '$status');
+      }
+    });
+
+    test('bus che non risponde (null): non cambia niente', () async {
+      await run(null);
+      expect(prefs.getInt(keyringMissingAtKey), isNull);
+      await prefs.setInt(keyringMissingAtKey, now.millisecondsSinceEpoch);
+      await run(null, at: now.add(const Duration(hours: 1)));
+      expect(prefs.getInt(keyringMissingAtKey), now.millisecondsSinceEpoch);
+    });
+
+    test('data nel futuro (orologio cambiato): attesa intera', () async {
+      await prefs.setInt(keyringMissingAtKey,
+          now.add(const Duration(days: 30)).millisecondsSinceEpoch);
+      await run(SecretServiceStatus.started);
+      expect(asked, [secretServiceFullWait]);
+    });
   });
 }

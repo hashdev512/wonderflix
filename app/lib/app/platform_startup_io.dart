@@ -81,9 +81,12 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
   // Su Linux il portachiavi va pronto prima della prima lettura dei profili
   // (dopo `runApp`): su Plasma si avvia KWallet se non gira (spec §6.8
   // dell'app per Linux). Intanto si prepara la finestra; al massimo qualche
-  // secondo, e non lancia mai.
-  final Future<SecretServiceStatus?> keyring =
-      linux ? prepareSecretService() : Future.value();
+  // secondo (mezzo, se di recente il portachiavi non è comparso), e non
+  // lancia mai.
+  final Future<SecretServiceStatus?> keyring = linux
+      ? prepareSecretServiceRemembering(prefs,
+          prepare: (wait) => prepareSecretService(wait: wait))
+      : Future.value();
   if (linux) {
     final appImage = runningAppImagePath();
     if (appImage != null) unawaited(_installDesktopEntry(appImage));

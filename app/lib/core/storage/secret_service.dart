@@ -1,4 +1,5 @@
 import 'package:logging/logging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _log = Logger('keyring');
 
@@ -11,6 +12,19 @@ const secretServiceName = 'org.freedesktop.secrets';
 /// `org.freedesktop.secrets`: libsecret da solo non lo avvia ("The name is
 /// not activatable"), mentre questi nomi il bus li sa avviare.
 const kwalletServiceNames = ['org.kde.kwalletd6', 'org.kde.kwalletd5'];
+
+/// Quanto si aspetta il portachiavi dopo aver avviato KWallet.
+const secretServiceFullWait = Duration(seconds: 3);
+
+/// L'attesa quando di recente il portachiavi non è comparso
+/// ([prepareSecretServiceRemembering]).
+const secretServiceShortWait = Duration(milliseconds: 500);
+
+/// Per quanto si ricorda un portachiavi mancato.
+const secretServiceMissingMemory = Duration(days: 7);
+
+/// Preferenza: quando (millisecondi dall'epoca) il portachiavi è mancato.
+const keyringMissingAtKey = 'keyringMissingAt';
 
 /// Le chiamate al bus di sessione che servono a [ensureSecretService]. Nei
 /// test un bus finto: così girano uguali su Windows (CI) e su Linux.
@@ -44,7 +58,7 @@ enum SecretServiceStatus {
 /// che non parte dà [SecretServiceStatus.missing].
 Future<SecretServiceStatus> ensureSecretService(
   SecretServiceBus bus, {
-  Duration wait = const Duration(seconds: 3),
+  Duration wait = secretServiceFullWait,
   Duration poll = const Duration(milliseconds: 100),
   Future<void> Function(Duration)? delay,
 }) async {
@@ -83,4 +97,54 @@ Future<SecretServiceStatus> ensureSecretService(
   _log.warning('$kwallet avviato, ma il portachiavi non è comparso '
       'entro ${wait.inSeconds} s');
   return SecretServiceStatus.missing;
+}
+
+/// [prepare] (il controllo del portachiavi con l'attesa data) con
+/// un'attesa che si ricorda dei giri precedenti in [prefs].
+///
+/// Se KWallet si avvia ma non prende mai `org.freedesktop.secrets` (KWallet
+/// disattivato, KeePassXC chiuso), aspettarlo per intero a ogni apertura
+/// fermerebbe l'avvio per [secretServiceFullWait]. Quindi un risultato
+/// [SecretServiceStatus.missing] si ricorda con la data, e per
+/// [secretServiceMissingMemory] si aspetta solo [secretServiceShortWait]:
+/// KWallet si avvia lo stesso, e se intanto compare si usa. La data non si
+/// sposta finché vale, così dopo una settimana si riprova per intero. Un
+/// portachiavi trovato la cancella; `null` (bus assente) non cambia niente.
+/// Nel caso normale (portachiavi che c'è o che parte) l'attesa resta intera.
+Future<SecretServiceStatus?> prepareSecretServiceRemembering(
+  SharedPreferences prefs, {
+  required Future<SecretServiceStatus?> Function(Duration wait) prepare,
+  DateTime Function()? now,
+}) async {
+  final clock = now ?? DateTime.now;
+  final at = prefs.getInt(keyringMissingAtKey);
+  final since = at == null
+      ? null
+      : clock().difference(DateTime.fromMillisecondsSinceEpoch(at));
+  final recent = since != null &&
+      !since.isNegative &&
+      since < secretServiceMissingMemory;
+  if (recent) {
+    _log.info('portachiavi mancato di recente: attesa breve');
+  }
+  final status =
+      await prepare(recent ? secretServiceShortWait : secretServiceFullWait);
+  try {
+    switch (status) {
+      case null:
+        break;
+      case SecretServiceStatus.missing:
+        if (!recent) {
+          await prefs.setInt(
+              keyringMissingAtKey, clock().millisecondsSinceEpoch);
+        }
+      case SecretServiceStatus.running ||
+            SecretServiceStatus.activatable ||
+            SecretServiceStatus.started:
+        if (at != null) await prefs.remove(keyringMissingAtKey);
+    }
+  } on Object catch (e) {
+    _log.fine('preferenza del portachiavi non salvata: $e');
+  }
+  return status;
 }
