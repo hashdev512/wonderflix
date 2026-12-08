@@ -111,6 +111,84 @@ void main() {
     });
   });
 
+  group('desktopEntryOpens', () {
+    const appImage = '/home/u/Applications/WonderFlix-0.43.0-x86_64.AppImage';
+
+    test("la voce dell'installer di CachyOS", () {
+      const content = '[Desktop Entry]\n'
+          'Type=Application\n'
+          'Name=WonderFlix\n'
+          'Exec=$appImage %U\n'
+          'Icon=/home/u/.local/share/cachyos-pi/appimage-icons/wf.png\n'
+          'X-CachyOS-PI-AppImage=$appImage\n';
+      expect(desktopEntryOpens(content, appImage), isTrue);
+    });
+
+    test('basta Exec, o basta una chiave X-', () {
+      expect(desktopEntryOpens('[Desktop Entry]\nExec=$appImage\n', appImage),
+          isTrue);
+      expect(
+          desktopEntryOpens(
+              '[Desktop Entry]\nExec=/usr/bin/appimage-run x\n'
+              'X-AppImage-Path=$appImage\n',
+              appImage),
+          isTrue);
+    });
+
+    test('la nostra voce si riconosce con qualunque percorso', () {
+      for (final path in [
+        '/home/u/WonderFlix.AppImage',
+        '/home/u/Le mie app/WonderFlix.AppImage',
+        r'/home/u/$(rm -rf ~)/`id`/a\"b\\c/100% "vero"/WonderFlix.AppImage',
+        '/home/u/àèì 漢字/WonderFlix.AppImage',
+        '/home/u/a\tb/WonderFlix.AppImage',
+        '/home/u/a\nb\r/WonderFlix.AppImage',
+      ]) {
+        expect(
+            desktopEntryOpens(desktopEntryContent(appImagePath: path), path),
+            isTrue,
+            reason: path);
+      }
+    });
+
+    test('un altro percorso no', () {
+      for (final exec in [
+        '/home/u/Altro.AppImage %U',
+        '$appImage.old %U',
+        '"$appImage.old" %U',
+        'env FOO=1 $appImage',
+      ]) {
+        expect(desktopEntryOpens('[Desktop Entry]\nExec=$exec\n', appImage),
+            isFalse,
+            reason: exec);
+      }
+      expect(
+          desktopEntryOpens(
+              '[Desktop Entry]\nExec=x\nX-Note=$appImage.old\n', appImage),
+          isFalse);
+    });
+
+    test('una voce nascosta non conta', () {
+      for (final hidden in ['Hidden=true', 'NoDisplay=true']) {
+        expect(
+            desktopEntryOpens(
+                '[Desktop Entry]\n$hidden\nExec=$appImage %U\n', appImage),
+            isFalse,
+            reason: hidden);
+        expect(
+            desktopEntryOpens(
+                '[Desktop Entry]\nExec=$appImage %U\n$hidden\n', appImage),
+            isFalse,
+            reason: hidden);
+      }
+      expect(
+          desktopEntryOpens(
+              '[Desktop Entry]\nNoDisplay=false\nExec=$appImage %U\n',
+              appImage),
+          isTrue);
+    });
+  });
+
   group('dataHomeFrom', () {
     test(r'XDG_DATA_HOME assoluto, altrimenti $HOME/.local/share', () {
       final absolute = Directory.systemTemp.path;
@@ -245,6 +323,51 @@ void main() {
       );
       expect(desktopFile().existsSync(), isTrue);
       expect(iconFile().existsSync(), isTrue);
+    });
+
+    File otherEntry(String name, String content) =>
+        File('${temp.path}${sep}applications$sep$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(content);
+
+    test("un'altra voce apre già questa AppImage: la nostra non si scrive",
+        () async {
+      otherEntry('appimage-it.wonderflix.WonderFlix.desktop',
+          '[Desktop Entry]\nExec=/home/u/WonderFlix.AppImage %U\n');
+      await install('/home/u/WonderFlix.AppImage');
+      expect(desktopFile().existsSync(), isFalse);
+      expect(refreshed, isEmpty);
+    });
+
+    test("un'altra voce arrivata dopo: la nostra si toglie", () async {
+      await install('/home/u/WonderFlix.AppImage');
+      refreshed.clear();
+      otherEntry('appimage-it.wonderflix.WonderFlix.desktop',
+          '[Desktop Entry]\nX-CachyOS-PI-AppImage=/home/u/WonderFlix.AppImage\n');
+      await install('/home/u/WonderFlix.AppImage');
+      expect(desktopFile().existsSync(), isFalse);
+      expect(refreshed, ['${temp.path}${sep}applications']);
+
+      // Tolta l'altra, al prossimo avvio torna la nostra.
+      File('${temp.path}${sep}applications$sep'
+              'appimage-it.wonderflix.WonderFlix.desktop')
+          .deleteSync();
+      await install('/home/u/WonderFlix.AppImage');
+      expect(desktopFile().existsSync(), isTrue);
+    });
+
+    test('voci di altre AppImage, nascoste o illeggibili: la nostra resta',
+        () async {
+      otherEntry('vecchia.desktop',
+          '[Desktop Entry]\nExec=/home/u/Vecchia/WonderFlix.AppImage %U\n');
+      otherEntry('nascosta.desktop',
+          '[Desktop Entry]\nHidden=true\nExec=/home/u/WonderFlix.AppImage\n');
+      File('${temp.path}${sep}applications${sep}rotta.desktop')
+          .writeAsBytesSync(const [0xff, 0xfe, 0x00]);
+      otherEntry('note.txt', 'Exec=/home/u/WonderFlix.AppImage\n');
+      await install('/home/u/WonderFlix.AppImage');
+      expect(desktopFile().readAsStringSync(),
+          desktopEntryContent(appImagePath: '/home/u/WonderFlix.AppImage'));
     });
 
     test('removeDesktopEntry cancella i due file', () async {

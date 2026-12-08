@@ -108,11 +108,100 @@ Future<void> installDesktopEntry({
     _log.info('icona del menu scritta in ${icon.path}');
   }
   final desktop = File(paths.desktop);
+  // Un integratore (l'installer di AppImage di CachyOS, AppImageLauncher,
+  // Gear Lever…) ha già messo questa AppImage nel menu: una seconda voce
+  // sarebbe un doppione. La nostra, se c'è da prima, si toglie.
+  final other = await _otherEntryFor(paths, appImagePath);
+  if (other != null) {
+    _log.info('voce del menu già presente ($other): la nostra non serve');
+    if (await desktop.exists()) {
+      await desktop.delete();
+      await _refresh(refreshDatabase, paths.applications);
+    }
+    return;
+  }
   if (!await _sameText(desktop, content)) {
     await _writeAtomically(desktop, utf8.encode(content));
     _log.info('voce del menu scritta in ${desktop.path}');
     await _refresh(refreshDatabase, paths.applications);
   }
+}
+
+/// `true` se il file `.desktop` [content] apre l'AppImage in [appImagePath]:
+/// col primo argomento di una riga `Exec`, o con una chiave `X-…` che vale
+/// proprio quel percorso (es. `X-CachyOS-PI-AppImage`). Una voce nascosta
+/// (`Hidden` o `NoDisplay`) non conta: nel menu non si vede.
+bool desktopEntryOpens(String content, String appImagePath) {
+  var opens = false;
+  for (final raw in const LineSplitter().convert(content)) {
+    final line = raw.trim();
+    final equals = line.indexOf('=');
+    if (equals <= 0) continue;
+    final key = line.substring(0, equals).trim();
+    final value = line.substring(equals + 1).trim();
+    if ((key == 'Hidden' || key == 'NoDisplay') && value == 'true') {
+      return false;
+    }
+    if (key == 'Exec' && _execProgram(value) == appImagePath) opens = true;
+    if (key.startsWith('X-') && _unescapeString(value) == appImagePath) {
+      opens = true;
+    }
+  }
+  return opens;
+}
+
+/// Il programma di una riga `Exec`: il primo argomento, senza virgolette né
+/// escape (il contrario di [_quoteArgument] e [_escapeString]).
+String _execProgram(String value) {
+  final exec = _unescapeString(value);
+  if (!exec.startsWith('"')) {
+    final space = exec.indexOf(' ');
+    return space < 0 ? exec : exec.substring(0, space);
+  }
+  final out = StringBuffer();
+  for (var i = 1; i < exec.length; i++) {
+    final c = exec[i];
+    if (c == '\\' && i + 1 < exec.length) {
+      out.write(exec[++i]);
+    } else if (c == '"') {
+      break;
+    } else {
+      out.write(c);
+    }
+  }
+  return out.toString().replaceAll('%%', '%');
+}
+
+String _unescapeString(String value) => value.replaceAllMapped(
+    RegExp(r'\\([\\ntsr])'),
+    (m) => switch (m[1]) {
+          'n' => '\n',
+          't' => '\t',
+          'r' => '\r',
+          's' => ' ',
+          _ => m[1]!,
+        });
+
+/// Il nome di un altro `.desktop` in `applications/` che apre già
+/// [appImagePath], o `null`.
+Future<String?> _otherEntryFor(_Paths paths, String appImagePath) async {
+  final dir = Directory(paths.applications);
+  if (!await dir.exists()) return null;
+  await for (final entity in dir.list()) {
+    if (entity is! File ||
+        !entity.path.endsWith('.desktop') ||
+        entity.path == paths.desktop) {
+      continue;
+    }
+    try {
+      if (desktopEntryOpens(await entity.readAsString(), appImagePath)) {
+        return entity.uri.pathSegments.last;
+      }
+    } on FileSystemException {
+      // Illeggibile o non UTF-8: non è una voce che ci riguarda.
+    }
+  }
+  return null;
 }
 
 /// Toglie WonderFlix dal menu: cancella il file `.desktop` e l'icona, anche
