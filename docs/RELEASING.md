@@ -51,7 +51,7 @@ Prima di accenderla: passare i Secrets via `env:` invece che nello script, usare
 - Obbligatorio: schermata bloccante con avanzamento e *Aggiorna ora*.
 - Mai durante la riproduzione: la barra o la schermata compaiono alla fine del video.
 - Errori (rete, hash non valido): solo nel log (`%LocalAppData%\WonderFlix\logs`), nuovo tentativo al controllo successivo.
-- Linux (solo se l'app è partita da un AppImage): scarica in `/tmp/WonderFlix`, verifica lo SHA-256, *Aggiorna* sostituisce il file AppImage al suo posto (stesso percorso, anche se il nome ha ancora la versione vecchia) e lo riapre. Se la cartella dell'AppImage non è scrivibile, *Aggiorna* apre la pagina della release. Log in `~/.local/state/wonderflix/logs`.
+- Linux (solo se l'app è partita da un AppImage): scarica in `~/.cache/wonderflix/updates` (o `$XDG_CACHE_HOME/wonderflix/updates`), verifica lo SHA-256, *Aggiorna* sostituisce il file AppImage al suo posto (stesso percorso, anche se il nome ha ancora la versione vecchia) e lo riapre. Se la cartella dell'AppImage non è scrivibile, o la sostituzione non riesce, *Aggiorna* apre la pagina della release. Log in `~/.local/state/wonderflix/logs`.
 
 ## Installazione
 

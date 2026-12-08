@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wonderflix/app/motion.dart';
 import 'package:wonderflix/app/theme.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/features/player/player_active.dart';
 import 'package:wonderflix/features/update/update_controller.dart';
 import 'package:wonderflix/features/update/update_gate.dart';
@@ -271,6 +272,37 @@ void main() {
     await tester.pump();
     expect(controller.pageOpens, 2);
     expect(controller.installs, 0);
+  });
+
+  testWidgets('obbligatorio fallito su Linux: anche la pagina della release',
+      (tester) async {
+    controller = FakeUpdateController(UpdateState(
+        release: testRelease(minVersion: '0.2.0'),
+        mandatory: true,
+        failed: true));
+    await pumpApp(tester, const UpdateGate(child: Text('app')), overrides: [
+      updateControllerProvider.overrideWith(() => controller),
+      hostPlatformProvider.overrideWithValue(HostPlatform.linux),
+    ]);
+    expect(find.text('Riprova'), findsOneWidget);
+    await tester.tap(find.text('Apri la pagina della release'));
+    await tester.pump();
+    expect(controller.pageOpens, 1);
+    await tester.tap(find.text('Riprova'));
+    await tester.pump();
+    expect(controller.retries, 1);
+  });
+
+  testWidgets('obbligatorio fallito su Windows: solo "Riprova"',
+      (tester) async {
+    await pumpGate(
+        tester,
+        UpdateState(
+            release: testRelease(minVersion: '0.2.0'),
+            mandatory: true,
+            failed: true));
+    expect(find.text('Riprova'), findsOneWidget);
+    expect(find.text('Apri la pagina della release'), findsNothing);
   });
 
   testWidgets('obbligatorio durante la riproduzione: arriva alla fine del video',

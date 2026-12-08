@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
 import '../../core/platform/host_platform.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/platform/tv_provider.dart';
 import '../../core/system/running_appimage.dart';
 import 'appimage_installer.dart';
@@ -25,6 +26,7 @@ class UpdateState {
     this.mandatory = false,
     this.progress,
     this.installer,
+    this.installerSha256,
     this.failed = false,
     this.installPermissionNeeded = false,
     this.manual = false,
@@ -42,6 +44,10 @@ class UpdateState {
   /// Installer scaricato e verificato.
   final File? installer;
 
+  /// SHA-256 atteso di [installer], dal file `.sha256` della release: su
+  /// Linux la copia accanto all'AppImage si verifica di nuovo.
+  final String? installerSha256;
+
   /// Download non riuscito (lo si mostra solo se obbligatorio).
   final bool failed;
 
@@ -49,8 +55,9 @@ class UpdateState {
   /// le impostazioni si sono aperte, poi si preme di nuovo "Aggiorna".
   final bool installPermissionNeeded;
 
-  /// Su Linux: la cartella dell'AppImage non è scrivibile (es. `/opt`), quindi
-  /// niente download; si aggiorna dalla pagina della release.
+  /// Su Linux: la cartella dell'AppImage non è scrivibile (es. `/opt`), o
+  /// la sostituzione del file non è riuscita; si aggiorna dalla pagina della
+  /// release.
   final bool manual;
 
   bool get ready => installer != null;
@@ -103,25 +110,56 @@ final updateChecksEnabledProvider = Provider<bool>((ref) {
 final openUrlProvider = Provider<Future<bool> Function(Uri url)>(
     (ref) => (url) => launchUrl(url, mode: LaunchMode.externalApplication));
 
-/// `%TEMP%\WonderFlix`, su Linux `/tmp/WonderFlix`; su Android
-/// `code_cache/WonderFlix` (`systemTemp` è `getCodeCacheDir()`: lo condivide il
-/// FileProvider, `res/xml/update_paths.xml`).
+/// La cartella dei download: `%TEMP%\WonderFlix` su Windows,
+/// `code_cache/WonderFlix` su Android ([systemTemp] è `getCodeCacheDir()`: lo
+/// condivide il FileProvider, `res/xml/update_paths.xml`). Su Linux non la
+/// `/tmp` condivisa con gli altri utenti, ma la cache dell'utente:
+/// `$XDG_CACHE_HOME/wonderflix/updates` se è un percorso assoluto (le
+/// specifiche XDG ignorano quelli relativi), altrimenti
+/// `$HOME/.cache/wonderflix/updates`; senza `HOME`, come su Windows.
+String updateDownloadDirectoryPath({
+  required UpdateTarget target,
+  required Map<String, String> env,
+  required String systemTemp,
+  required String separator,
+}) {
+  if (target == UpdateTarget.linux) {
+    final cache = env['XDG_CACHE_HOME'];
+    if (cache != null && cache.startsWith('/')) {
+      return '$cache/wonderflix/updates';
+    }
+    final home = env['HOME'];
+    if (home != null && home.isNotEmpty) {
+      return '$home/.cache/wonderflix/updates';
+    }
+  }
+  return '$systemTemp${separator}WonderFlix';
+}
+
 final updateDownloadDirectoryProvider = Provider<Directory>((ref) => Directory(
-    '${Directory.systemTemp.path}${Platform.pathSeparator}WonderFlix'));
+    updateDownloadDirectoryPath(
+        target: ref.watch(updateTargetProvider),
+        env: environment(),
+        systemTemp: Directory.systemTemp.path,
+        separator: Platform.pathSeparator)));
 
 /// Windows: avvia l'installer in silenzio e chiude l'app. L'installer aspetta
 /// che l'app sia chiusa (mutex) e la riapre al termine. TV: passa l'APK
 /// all'installer di Android (`MainActivity.installApk`); l'app resta aperta.
-/// Linux: sostituisce l'AppImage, avvia la nuova e chiude l'app (spec §7.2).
+/// Linux: sostituisce l'AppImage, avvia la nuova e chiude l'app (spec §7.2);
+/// la copia si verifica con [sha256], l'hash atteso dell'installer.
 final installUpdateProvider =
-    Provider<Future<InstallOutcome> Function(File installer)>((ref) {
+    Provider<Future<InstallOutcome> Function(File installer, String? sha256)>(
+        (ref) {
   if (ref.watch(updateTargetProvider) == UpdateTarget.linux) {
     final appImage = ref.watch(appImagePathProvider);
-    return (installer) async {
+    return (installer, sha256) async {
       if (appImage == null) throw StateError('APPIMAGE non impostato');
+      if (sha256 == null) throw StateError('SHA-256 atteso mancante');
       _log.info('sostituzione dell\'AppImage e riavvio');
       await replaceAppImage(
         downloaded: installer,
+        expectedSha256: sha256,
         appImagePath: appImage,
         pid: pid,
         start: (executable, arguments) => Process.start(executable, arguments,
@@ -131,7 +169,7 @@ final installUpdateProvider =
     };
   }
   if (ref.watch(androidTvProvider)) {
-    return (installer) async {
+    return (installer, _) async {
       _log.info('avvio dell\'installer di Android');
       final outcome = await const MethodChannel('wonderflix/device')
           .invokeMethod<String>('installApk', {'path': installer.path});
@@ -140,7 +178,7 @@ final installUpdateProvider =
           : InstallOutcome.started;
     };
   }
-  return (installer) async {
+  return (installer, _) async {
     _log.info('avvio dell\'installer e chiusura dell\'app');
     await Process.start(installer.path,
         const ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
@@ -159,6 +197,11 @@ class UpdateController extends Notifier<UpdateState> {
 
   bool _checking = false;
   bool _installing = false;
+
+  /// Su Linux: versione la cui installazione non è riuscita (es. rinomina
+  /// negata). Resta manuale fino a una versione più nuova: riprovare darebbe
+  /// lo stesso errore, e un aggiornamento obbligatorio non avrebbe uscita.
+  Version? _installFailedVersion;
 
   @override
   UpdateState build() {
@@ -181,9 +224,6 @@ class UpdateController extends Notifier<UpdateState> {
       final current = Version.parse(ref.read(clientInfoProvider).version);
       _deleteInstalledInstallers(current);
       final target = ref.read(updateTargetProvider);
-      // Su Linux si sostituisce il file dell'AppImage: se la sua cartella non
-      // è scrivibile si aggiorna a mano. Si ricontrolla a ogni giro.
-      final manual = target == UpdateTarget.linux && !_canReplaceAppImage();
       final repo = ref.read(appConfigProvider).githubRepo;
       if (!_repoPattern.hasMatch(repo)) return;
       final api = ref.read(githubReleasesApiProvider);
@@ -203,11 +243,24 @@ class UpdateController extends Notifier<UpdateState> {
       }
       final minVersion = release.minVersion;
       mandatory = minVersion != null && current < minVersion;
-      if (manual) {
-        _log.info('cartella dell\'AppImage non scrivibile: '
-            '${release.version} dalla pagina della release');
-        _set(UpdateState(release: release, mandatory: mandatory, manual: true));
-        return;
+      // Su Linux si sostituisce il file dell'AppImage: se la sua cartella non
+      // è scrivibile, o la sostituzione di questa versione non è già
+      // riuscita, si aggiorna a mano. Si ricontrolla a ogni giro.
+      if (target == UpdateTarget.linux) {
+        final String? reason;
+        if (release.version == _installFailedVersion) {
+          reason = 'installazione non riuscita';
+        } else if (!_canReplaceAppImage()) {
+          reason = 'cartella dell\'AppImage non scrivibile';
+        } else {
+          reason = null;
+        }
+        if (reason != null) {
+          _log.info('$reason: ${release.version} dalla pagina della release');
+          _set(UpdateState(
+              release: release, mandatory: mandatory, manual: true));
+          return;
+        }
       }
       // Installer di questa versione già pronto e ancora su disco: aggiorna
       // solo `mandatory` (può cambiare) senza riscaricare.
@@ -219,13 +272,17 @@ class UpdateController extends Notifier<UpdateState> {
             release: release,
             mandatory: mandatory,
             installer: ready,
+            installerSha256: state.installerSha256,
             installPermissionNeeded: state.installPermissionNeeded));
         return;
       }
       _set(UpdateState(release: release, mandatory: mandatory, progress: 0));
-      final installer = await _download(api, release, mandatory);
+      final (installer, sha256) = await _download(api, release, mandatory);
       _set(UpdateState(
-          release: release, mandatory: mandatory, installer: installer));
+          release: release,
+          mandatory: mandatory,
+          installer: installer,
+          installerSha256: sha256));
       _log.info('aggiornamento ${release.version} pronto'
           '${mandatory ? ' (obbligatorio)' : ''}');
     } on Object catch (error) {
@@ -275,13 +332,15 @@ class UpdateController extends Notifier<UpdateState> {
     _installing = true;
     try {
       if (await installer.exists()) {
-        final outcome = await ref.read(installUpdateProvider)(installer);
+        final outcome = await ref.read(installUpdateProvider)(
+            installer, state.installerSha256);
         // TV: l'installer di sistema sostituisce l'app; se l'utente annulla
         // (o la firma non va) l'app resta usabile e "Aggiorna" si ripreme.
         _set(UpdateState(
             release: state.release,
             mandatory: state.mandatory,
             installer: installer,
+            installerSha256: state.installerSha256,
             installPermissionNeeded:
                 outcome == InstallOutcome.needsPermission));
         return;
@@ -290,6 +349,17 @@ class UpdateController extends Notifier<UpdateState> {
     } on Object catch (error) {
       // Niente `$error`: conterrebbe il percorso (con il nome utente).
       _log.warning('avvio dell\'installer non riuscito (${error.runtimeType})');
+      // Linux: rinomina negata (EPERM, EBUSY...) o copia non valida. Riprovare
+      // darebbe lo stesso errore: per questa versione si passa alla pagina
+      // della release, anche nella schermata bloccante.
+      final release = state.release;
+      if (ref.read(updateTargetProvider) == UpdateTarget.linux &&
+          release != null) {
+        _installFailedVersion = release.version;
+        _set(UpdateState(
+            release: release, mandatory: state.mandatory, manual: true));
+        return;
+      }
     } finally {
       _installing = false;
     }
@@ -301,7 +371,8 @@ class UpdateController extends Notifier<UpdateState> {
     unawaited(check());
   }
 
-  Future<File> _download(
+  /// L'installer scaricato e verificato, con il suo SHA-256.
+  Future<(File, String)> _download(
       GitHubReleasesApi api, ReleaseInfo release, bool mandatory) async {
     final expected = parseSha256File(await api.downloadText(release.checksumUrl));
     if (expected == null) throw const FormatException('file .sha256 non valido');
@@ -311,7 +382,7 @@ class UpdateController extends Notifier<UpdateState> {
         '${directory.path}${Platform.pathSeparator}${release.installerName}');
     await _deleteOtherInstallers(directory, target);
     if (await target.exists() && await sha256OfFile(target) == expected) {
-      return target;
+      return (target, expected);
     }
     final partial = File('${target.path}.part');
     await api.downloadFile(release.installerUrl, partial,
@@ -322,7 +393,7 @@ class UpdateController extends Notifier<UpdateState> {
       throw StateError('SHA-256 dell\'installer ${release.version} non valido');
     }
     if (await target.exists()) await target.delete();
-    return partial.rename(target.path);
+    return (await partial.rename(target.path), expected);
   }
 
   static final _installerFile = RegExp(
@@ -379,8 +450,8 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  /// Installer di versioni precedenti rimasti in `%TEMP%\WonderFlix` (su
-  /// Linux `/tmp/WonderFlix`).
+  /// Installer di versioni precedenti rimasti nella cartella dei download
+  /// (`%TEMP%\WonderFlix`, su Linux `~/.cache/wonderflix/updates`).
   Future<void> _deleteOtherInstallers(Directory directory, File keep) async {
     await for (final entity in directory.list()) {
       final name = entity.uri.pathSegments.last;

@@ -9,6 +9,7 @@ import '../../app/motion.dart';
 import '../../ui/form_factor.dart';
 import '../player/player_active.dart';
 import 'mandatory_update_screen.dart';
+import 'release_info.dart';
 import 'update_banner.dart';
 import 'update_controller.dart';
 
@@ -106,6 +107,8 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
             onInstall: () => unawaited(controller.install()),
             onRetry: controller.retry,
             onOpenReleasePage: () => unawaited(controller.openReleasePage()),
+            releasePageOnFailure:
+                ref.watch(updateTargetProvider) == UpdateTarget.linux,
           )
         : const SizedBox.shrink(key: ValueKey('no-update'));
 

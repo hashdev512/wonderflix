@@ -147,8 +147,8 @@ Il runtime dell'AppImage mette in `$APPIMAGE` il percorso del file e in `$APPDIR
 
 Il flusso:
 
-1. Il download va nella cartella temporanea, come su Windows (`/tmp/WonderFlix`), e si verifica lo SHA-256 come oggi. La pulizia dei file vecchi tocca solo quella cartella: mai la cartella dell'AppImage, dove c'è il file in uso, col nome di una versione più vecchia.
-2. "Aggiorna": copia accanto a `$APPIMAGE` come `.wonderflix-update.part` (stesso filesystem: la rinomina dopo è atomica), `chmod 755`, rinomina sopra `$APPIMAGE`.
+1. Il download va nella cache dell'utente, `$XDG_CACHE_HOME/wonderflix/updates` (solo se è un percorso assoluto) o altrimenti `~/.cache/wonderflix/updates`, e non nella `/tmp` condivisa con gli altri utenti (Windows e TV restano nella cartella temporanea). Si verifica lo SHA-256 come oggi. La pulizia dei file vecchi tocca solo quella cartella: mai la cartella dell'AppImage, dove c'è il file in uso, col nome di una versione più vecchia.
+2. "Aggiorna": copia accanto a `$APPIMAGE` come `.wonderflix-update.part` (stesso filesystem: la rinomina dopo è atomica), verifica di nuovo lo SHA-256 della copia con quello del file `.sha256` (se non torna, il `.part` si cancella e l'aggiornamento non va avanti), `chmod 755`, rinomina sopra `$APPIMAGE`.
 3. Poi avvia `$APPIMAGE --after-update=<pid>` (staccato) ed esce con `exit(0)`. Il runner della nuova versione aspetta l'uscita della vecchia (§4). Se la copia o la rinomina falliscono, il `.part` si cancella e il file in uso resta intatto.
 
 Il file mantiene lo stesso percorso: il collegamento nel menu (§8.3) resta valido, anche se il nome contiene ancora la versione vecchia. Si accetta: il menu mostra "WonderFlix", non il nome del file.
@@ -156,6 +156,7 @@ Il file mantiene lo stesso percorso: il collegamento nel menu (§8.3) resta vali
 Quando non si aggiorna da sola:
 - `$APPIMAGE` non c'è (sviluppo, `flutter run`, build estratta): nessun controllo degli aggiornamenti, come in debug su Windows.
 - La cartella non è scrivibile (es. `/opt`): l'aggiornamento si mostra lo stesso, ma "Aggiorna" apre la pagina della release nel browser. Per un aggiornamento obbligatorio, la schermata di blocco ha lo stesso pulsante.
+- La sostituzione non riesce (rinomina negata, `EPERM`/`EBUSY`, copia non valida): per quella versione si passa allo stesso caso manuale, senza riprovare, così un aggiornamento obbligatorio non resta in un giro senza uscita. Una versione più nuova si riprova a installare da sola. Anche col download fallito, la schermata di blocco su Linux ha "Apri la pagina della release" accanto a "Riprova".
 
 ## 8. Pacchetto AppImage
 

@@ -17,6 +17,7 @@ class MandatoryUpdateScreen extends StatelessWidget {
     required this.onInstall,
     required this.onRetry,
     required this.onOpenReleasePage,
+    this.releasePageOnFailure = false,
   });
 
   final UpdateState update;
@@ -25,6 +26,10 @@ class MandatoryUpdateScreen extends StatelessWidget {
 
   /// Caso [UpdateState.manual]: niente download, si aggiorna dal browser.
   final VoidCallback onOpenReleasePage;
+
+  /// Su Linux anche col download fallito c'è "Apri la pagina della release",
+  /// accanto a "Riprova": un errore che si ripete non lascia l'app bloccata.
+  final bool releasePageOnFailure;
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +88,24 @@ class MandatoryUpdateScreen extends StatelessWidget {
                       autofocus: true,
                       onPressed: onOpenReleasePage)
                 else if (update.failed)
-                  WfButton.primary(
-                      key: const ValueKey('retry'),
-                      label: l.retry,
-                      icon: LucideIcons.refreshCw,
-                      autofocus: true,
-                      onPressed: onRetry)
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      WfButton.primary(
+                          key: const ValueKey('retry'),
+                          label: l.retry,
+                          icon: LucideIcons.refreshCw,
+                          autofocus: true,
+                          onPressed: onRetry),
+                      if (releasePageOnFailure)
+                        WfButton.secondary(
+                            key: const ValueKey('failed-release-page'),
+                            label: l.updateOpenReleasePage,
+                            icon: LucideIcons.externalLink,
+                            onPressed: onOpenReleasePage),
+                    ],
+                  )
                 else
                   WfButton.primary(
                     key: ValueKey('install-${update.ready}'),

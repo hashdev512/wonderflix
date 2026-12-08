@@ -19,6 +19,8 @@ void main() {
   late FakeGitHubReleasesApi api;
   late Directory downloads;
   late List<File> installed;
+  // Gli hash passati al lanciatore, uno per avvio.
+  late List<String?> installedSha256;
   // Esiti del lanciatore finto, in ordine; finiti, `started`.
   late List<InstallOutcome> outcomes;
   late List<Uri> opened;
@@ -27,6 +29,7 @@ void main() {
     api = FakeGitHubReleasesApi();
     downloads = Directory.systemTemp.createTempSync('wf_update_');
     installed = [];
+    installedSha256 = [];
     outcomes = [];
     opened = [];
   });
@@ -41,7 +44,9 @@ void main() {
           bool enabled = true,
           bool tv = false,
           HostPlatform platform = HostPlatform.windows,
-          String? appImage}) =>
+          String? appImage,
+          Future<InstallOutcome> Function(File file, String? sha256)?
+              install}) =>
       ProviderContainer.test(overrides: [
         androidTvProvider.overrideWithValue(tv),
         hostPlatformProvider
@@ -53,10 +58,14 @@ void main() {
         githubReleasesApiProvider.overrideWithValue(api),
         updateChecksEnabledProvider.overrideWithValue(enabled),
         updateDownloadDirectoryProvider.overrideWithValue(downloads),
-        installUpdateProvider.overrideWithValue((file) async {
-          installed.add(file);
-          return outcomes.isEmpty ? InstallOutcome.started : outcomes.removeAt(0);
-        }),
+        installUpdateProvider.overrideWithValue(install ??
+            (file, sha256) async {
+              installed.add(file);
+              installedSha256.add(sha256);
+              return outcomes.isEmpty
+                  ? InstallOutcome.started
+                  : outcomes.removeAt(0);
+            }),
         openUrlProvider.overrideWithValue((uri) async {
           opened.add(uri);
           return true;
@@ -375,7 +384,7 @@ void main() {
       githubReleasesApiProvider.overrideWithValue(api),
       updateChecksEnabledProvider.overrideWithValue(true),
       updateDownloadDirectoryProvider.overrideWithValue(downloads),
-      installUpdateProvider.overrideWithValue((file) async {
+      installUpdateProvider.overrideWithValue((file, sha256) async {
         launches++;
         throw const ProcessException('setup', [], 'accesso negato', 5);
       }),
@@ -398,12 +407,23 @@ void main() {
     expect(state.failed, isFalse);
   });
 
-  test('install avvia l\'installer scaricato', () async {
+  test('install avvia l\'installer scaricato, con il suo SHA-256', () async {
     api.latest = latestJson('0.2.0');
     final c = container();
     final state = await checked(c);
+    expect(state.installerSha256, fakeInstallerSha256);
     await c.read(updateControllerProvider.notifier).install();
     expect(installed.single.path, state.installer!.path);
+    expect(installedSha256.single, fakeInstallerSha256);
+  });
+
+  test('installer pronto e stessa versione: l\'hash resta', () async {
+    api.latest = latestJson('0.2.0');
+    final c = container();
+    await checked(c);
+    await c.read(updateControllerProvider.notifier).check();
+    expect(c.read(updateControllerProvider).installerSha256,
+        fakeInstallerSha256);
   });
 
   test('doppio clic: l\'installer parte una volta sola', () async {
@@ -453,11 +473,15 @@ void main() {
       if (appDir.existsSync()) appDir.deleteSync(recursive: true);
     });
 
-    ProviderContainer linux({String version = '0.1.0', String? path}) =>
+    ProviderContainer linux(
+            {String version = '0.1.0',
+            String? path,
+            Future<InstallOutcome> Function(File, String?)? install}) =>
         container(
             version: version,
             platform: HostPlatform.linux,
-            appImage: path ?? appImage);
+            appImage: path ?? appImage,
+            install: install);
 
     List<String> names(Directory directory) =>
         [for (final e in directory.listSync()) e.uri.pathSegments.last]..sort();
@@ -587,6 +611,66 @@ void main() {
       expect(inUse.readAsBytesSync(), [7]);
     });
 
+    Future<InstallOutcome> failingInstall(File file, String? sha256) async {
+      installed.add(file);
+      throw const FileSystemException('rinomina non riuscita', '/a',
+          OSError('Operation not permitted', 1));
+    }
+
+    test('installazione che fallisce: manuale per quella versione, senza '
+        'riprovare in loop', () async {
+      api.latest = latestJson('0.2.0',
+          appImage: true, body: '<!-- wonderflix:min-version=0.2.0 -->');
+      final c = linux(install: failingInstall);
+      expect((await checked(c)).ready, isTrue);
+
+      await c.read(updateControllerProvider.notifier).install();
+      var state = c.read(updateControllerProvider);
+      expect(installed, hasLength(1));
+      expect(state.manual, isTrue);
+      expect(state.mandatory, isTrue);
+      expect(state.failed, isFalse);
+      expect(state.ready, isFalse);
+      expect(state.release!.version, Version(0, 2, 0));
+      // Nessun nuovo controllo subito dopo.
+      expect(api.latestCalls, 1);
+
+      // Il controllo periodico resta sul manuale per la stessa versione.
+      await c.read(updateControllerProvider.notifier).check();
+      state = c.read(updateControllerProvider);
+      expect(state.manual, isTrue);
+      expect(state.mandatory, isTrue);
+      expect(api.downloads, 1);
+
+      // Una versione più nuova si riprova a installare da sola.
+      api.latest = latestJson('0.3.0', appImage: true);
+      await c.read(updateControllerProvider.notifier).check();
+      state = c.read(updateControllerProvider);
+      expect(state.manual, isFalse);
+      expect(state.ready, isTrue);
+      expect(state.release!.version, Version(0, 3, 0));
+    });
+
+    test('installazione facoltativa che fallisce: la barra apre la pagina',
+        () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      final c = linux(install: failingInstall);
+      await checked(c);
+      await c.read(updateControllerProvider.notifier).install();
+      final state = c.read(updateControllerProvider);
+      expect(state.manual, isTrue);
+      expect(state.mandatory, isFalse);
+      expect(state.release!.version, Version(0, 2, 0));
+    });
+
+    test('install passa lo SHA-256 dell\'AppImage', () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      final c = linux();
+      await checked(c);
+      await c.read(updateControllerProvider.notifier).install();
+      expect(installedSha256.single, fakeInstallerSha256);
+    });
+
     test('"Apri la pagina della release" apre html_url', () async {
       api.latest = latestJson('0.2.0', appImage: true);
       final c = linux(path: '${appDir.path}${sep}manca${sep}WonderFlix.AppImage');
@@ -594,6 +678,45 @@ void main() {
       await c.read(updateControllerProvider.notifier).openReleasePage();
       expect(opened.single.toString(),
           'https://github.com/owner/repo/releases/tag/v0.2.0');
+    });
+  });
+
+  group('cartella dei download', () {
+    String path(UpdateTarget target, Map<String, String> env,
+            {String separator = '/'}) =>
+        updateDownloadDirectoryPath(
+            target: target,
+            env: env,
+            systemTemp: separator == '/' ? '/tmp' : r'C:\Temp',
+            separator: separator);
+
+    test('Linux: XDG_CACHE_HOME se assoluta, altrimenti ~/.cache', () {
+      expect(
+          path(UpdateTarget.linux,
+              {'XDG_CACHE_HOME': '/c', 'HOME': '/home/u'}),
+          '/c/wonderflix/updates');
+      expect(path(UpdateTarget.linux, {'HOME': '/home/u'}),
+          '/home/u/.cache/wonderflix/updates');
+      // Relativa o vuota: le specifiche XDG dicono di ignorarla.
+      expect(
+          path(UpdateTarget.linux,
+              {'XDG_CACHE_HOME': 'cache', 'HOME': '/home/u'}),
+          '/home/u/.cache/wonderflix/updates');
+      expect(
+          path(UpdateTarget.linux, {'XDG_CACHE_HOME': '', 'HOME': '/home/u'}),
+          '/home/u/.cache/wonderflix/updates');
+    });
+
+    test('Linux senza HOME: la cartella temporanea', () {
+      expect(path(UpdateTarget.linux, const {}), '/tmp/WonderFlix');
+    });
+
+    test('Windows e TV: la cartella temporanea, come prima', () {
+      expect(
+          path(UpdateTarget.windows, {'XDG_CACHE_HOME': '/c'},
+              separator: r'\'),
+          r'C:\Temp\WonderFlix');
+      expect(path(UpdateTarget.tv, {'HOME': '/data'}), '/tmp/WonderFlix');
     });
   });
 
