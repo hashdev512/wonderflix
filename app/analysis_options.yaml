@@ -8,6 +8,7 @@ analyzer:
     - web/**
     - android/**
     - third_party/**
+    - linux/**
 
 linter:
   rules:
