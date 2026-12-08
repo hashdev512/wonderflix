@@ -1,8 +1,9 @@
 /// Pulsanti del pannello media di sistema e dei tasti multimediali.
 enum MediaButton { play, pause, next, previous, stop }
 
-/// Pannello media di sistema (su Windows: SMTC): titolo, immagine, stato
-/// e tasti multimediali, attivi anche con l'app in secondo piano.
+/// Pannello media di sistema (SMTC su Windows, MPRIS su Linux): titolo,
+/// immagine, stato e tasti multimediali, attivi anche con l'app in secondo
+/// piano.
 ///
 /// Una sola sessione per tutta l'app (il pannello di sistema è uno per
 /// processo): ogni schermata del player la aggiorna e ascolta [buttons];
@@ -45,7 +46,7 @@ abstract class MediaSession {
   Future<void> dispose();
 }
 
-/// Nessun pannello (test, o SMTC non disponibile).
+/// Nessun pannello (test, o SMTC e MPRIS non disponibili).
 class NoopMediaSession implements MediaSession {
   @override
   bool get handlesMediaKeys => false;

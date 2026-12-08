@@ -11,11 +11,12 @@ import '../core/logging/rotating_file_sink.dart';
 /// Il nome lo dà il browser (`hostName()`).
 String? get tvDeviceName => null;
 
-/// Nel browser niente SMTC né finestra da preparare.
+/// Nel browser niente pannello media né finestra da preparare.
 Future<bool> initPlatform(SharedPreferences prefs) async => false;
 
-/// Nessun override: Discord e SMTC restano spenti (`NoopMediaSession`).
-List<Override> platformOverrides({required bool smtcReady}) => const [];
+/// Nessun override: Discord e il pannello media restano spenti
+/// (`NoopMediaSession`).
+List<Override> platformOverrides({required bool mediaSessionReady}) => const [];
 
 /// Nel browser i log restano solo in memoria.
 RotatingFileSink? createLogSink() => null;

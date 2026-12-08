@@ -13,7 +13,10 @@ import 'package:window_manager/window_manager.dart';
 import '../core/jellyfin/android_tv_profile.dart';
 import '../core/logging/app_log.dart';
 import '../core/logging/rotating_file_sink.dart';
+import '../core/media_session/media_session.dart';
+import '../core/media_session/mpris_media_session.dart';
 import '../core/media_session/smtc_media_session.dart';
+import '../core/platform/host_platform.dart';
 import '../core/platform/platform_info.dart';
 import '../features/discord/discord_providers.dart';
 import '../features/player/player_providers.dart';
@@ -23,6 +26,10 @@ final _log = Logger('startup');
 
 /// Letti all'avvio su Android; `platformOverrides` li passa al provider.
 DecoderCaps? _decoderCaps;
+
+/// Pannello media di Linux, avviato in `initPlatform`; `null` altrove o se
+/// il bus di sessione non c'è.
+MprisMediaSession? _mpris;
 
 /// Nome del dispositivo scelto sulla TV; `null` altrove o se non leggibile.
 String? _tvDeviceName;
@@ -35,7 +42,8 @@ String tvDeviceNameFrom(String? settingsName, String model) {
   return name == null || name.isEmpty ? model : name;
 }
 
-/// Restituisce `true` se il pannello media di Windows (SMTC) è pronto.
+/// Restituisce `true` se il pannello media di sistema è pronto (SMTC su
+/// Windows, MPRIS su Linux).
 Future<bool> initPlatform(SharedPreferences prefs) async {
   // Android TV: niente libmpv, finestra, notifiche né SMTC (il player usa
   // Media3); si leggono i decoder per il profilo del dispositivo.
@@ -82,8 +90,15 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
     _log.warning('notifiche di Windows non disponibili: $e');
   }
 
-  // Pannello media di Windows: se non si avvia, il player funziona lo
-  // stesso (senza pannello e con i tasti multimediali gestiti dal player).
+  // Pannello media: se non si avvia, il player funziona lo stesso (senza
+  // pannello e con i tasti multimediali gestiti dal player).
+  if (currentHostPlatform() == HostPlatform.linux) {
+    _mpris = await MprisMediaSession.start(raise: () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+    return _mpris != null;
+  }
   try {
     await SMTCWindows.initialize();
     return true;
@@ -93,11 +108,11 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
   }
 }
 
-List<Override> platformOverrides({required bool smtcReady}) => [
+List<Override> platformOverrides({required bool mediaSessionReady}) => [
   if (_decoderCaps != null) decoderCapsProvider.overrideWithValue(_decoderCaps),
-  if (smtcReady)
+  if (mediaSessionReady)
     systemMediaSessionProvider.overrideWith((ref) {
-      final session = SmtcMediaSession();
+      final MediaSession session = _mpris ?? SmtcMediaSession();
       ref.onDispose(() => unawaited(session.dispose()));
       return session;
     }),

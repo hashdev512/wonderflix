@@ -45,8 +45,8 @@ Future<void> main() async {
       _log.info('profilo di sviluppo: $profile');
     }
     final prefs = await SharedPreferences.getInstance();
-    // Su Windows: libmpv, finestra e pannello media (SMTC).
-    final smtcReady = await initPlatform(prefs);
+    // Su desktop: libmpv, finestra e pannello media (SMTC o MPRIS).
+    final mediaSessionReady = await initPlatform(prefs);
 
     final AppConfig config;
     try {
@@ -76,7 +76,7 @@ Future<void> main() async {
           deviceId: identity.deviceId,
           version: package.version,
         )),
-        ...platformOverrides(smtcReady: smtcReady),
+        ...platformOverrides(mediaSessionReady: mediaSessionReady),
       ],
       // Nessun retry automatico: gli errori li gestiscono le schermate.
       retry: (_, _) => null,
