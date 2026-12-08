@@ -240,10 +240,99 @@ jobs:
         if: always()
         run: rm -f android/key.properties android/wonderflix-release.jks
 
+  # AppImage per Linux x86_64, costruita su Ubuntu 24.04 (glibc 2.39, libmpv.so.2),
+  # aggiunta alla bozza creata da `release`. Spec: docs/superpowers/specs/2026-12-08-linux-desktop-design.md §8.1.
+  linux:
+    needs: release
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      # libmpv-dev per media_kit, libsecret-1-dev per flutter_secure_storage,
+      # libnotify-dev per local_notifier (libepoxy-dev arriva con libgtk-3-dev).
+      - name: Pacchetti di sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.5
+          cache: true
+
+      - name: Versione
+        id: version
+        run: |
+          version=$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml | head -n1)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versione $version non valida: solo versioni X.Y.Z (docs/RELEASING.md)"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Il tag $GITHUB_REF_NAME non corrisponde alla versione di pubspec.yaml ($version)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Configurazione dai Secrets
+        env:
+          SERVER_URL: ${{ secrets.WONDERFLIX_SERVER_URL }}
+          DISCORD_APP_ID: ${{ secrets.WONDERFLIX_DISCORD_APP_ID }}
+          SUPPORT_URL: ${{ secrets.WONDERFLIX_SUPPORT_URL }}
+          ACCESS_REQUEST_URL: ${{ secrets.WONDERFLIX_ACCESS_REQUEST_URL }}
+        run: |
+          if [ -z "$SERVER_URL" ]; then
+            echo "::error::Manca il Secret WONDERFLIX_SERVER_URL (docs/RELEASING.md)"
+            exit 1
+          fi
+          jq -n \
+            --arg serverUrl "$SERVER_URL" \
+            --arg githubRepo "$GITHUB_REPOSITORY" \
+            --arg discordAppId "$DISCORD_APP_ID" \
+            --arg supportUrl "$SUPPORT_URL" \
+            --arg accessRequestUrl "$ACCESS_REQUEST_URL" \
+            '$ARGS.named' > config/wonderflix.json
+
+      - run: flutter pub get
+      - run: flutter gen-l10n
+
+      # JAVA_HOME vuoto: il runner ha un JDK e il plugin jni compilerebbe
+      # libdartjni.so legata a libjvm.so, che finirebbe nell'AppImage (come in ci.yml).
+      - name: Build release
+        env:
+          JAVA_HOME: ''
+        run: |
+          flutter build linux --release --dart-define-from-file=config/wonderflix.json
+          if [ -e build/linux/x64/release/bundle/lib/libdartjni.so ]; then
+            echo "::warning::jni ha trovato comunque un JDK: libdartjni.so e libjvm.so finiscono nell'AppImage"
+          fi
+
+      - name: AppImage e SHA-256
+        run: bash linux/packaging/build_appimage.sh "${{ steps.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wonderflix-linux
+          path: app/dist/*
+
+      - name: Nella GitHub Release (bozza)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.AppImage dist/*.sha256 --clobber
+
   # Sito web: build wasm e copia sul server via rsync (docs/RELEASING.md, "Sito web").
   web:
     # Il sito esce solo se le release di Windows e della TV sono riuscite
-    # (tv.apk viene dall'artefatto del job android).
+    # (tv.apk viene dall'artefatto del job android). Il job linux non c'è: il
+    # sito non contiene l'AppImage, che sta solo nella release. Se linux
+    # fallisce, il sito esce lo stesso e la bozza non si pubblica finché
+    # l'AppImage non c'è (docs/RELEASING.md).
     needs: [release, android]
     permissions:
       contents: read

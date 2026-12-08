@@ -51,3 +51,53 @@ jobs:
       - run: flutter pub get
       - run: flutter gen-l10n
       - run: flutter build apk --debug --target-platform android-arm
+
+  # App Linux: build release e AppImage (docs/superpowers/specs/2026-12-08-linux-desktop-design.md §8.1).
+  # Ubuntu 24.04 come nella release: l'AppImage prende la sua glibc e la sua libmpv.
+  linux:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      # libmpv-dev per media_kit, libsecret-1-dev per flutter_secure_storage,
+      # libnotify-dev per local_notifier (libepoxy-dev arriva con libgtk-3-dev).
+      - name: Pacchetti di sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.5
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter gen-l10n
+
+      # Senza configurazione, come la build di Windows qui sopra: l'app parte e
+      # mostra "Configurazione mancante". Basta per vedere che compila e che
+      # l'AppImage si apre.
+      # JAVA_HOME vuoto: il runner ha un JDK e il plugin jni compilerebbe
+      # libdartjni.so legata a libjvm.so, che finirebbe nell'AppImage. In
+      # locale (senza JDK) jni non compila niente: così la CI fa lo stesso.
+      - name: Build release
+        env:
+          JAVA_HOME: ''
+        run: |
+          flutter build linux --release
+          if [ -e build/linux/x64/release/bundle/lib/libdartjni.so ]; then
+            echo "::warning::jni ha trovato comunque un JDK: libdartjni.so e libjvm.so finiscono nell'AppImage"
+          fi
+
+      - run: bash linux/packaging/build_appimage.sh 0.0.0-ci
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wonderflix-linux
+          path: app/dist/*
