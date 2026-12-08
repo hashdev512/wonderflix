@@ -132,16 +132,19 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
-MyApplication* my_application_new() {
+MyApplication* my_application_new(gboolean non_unique) {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
-  // Senza G_APPLICATION_NON_UNIQUE: l'app si registra su D-Bus con il suo ID
-  // e un secondo avvio attiva la prima istanza ed esce.
+  // Di solito senza G_APPLICATION_NON_UNIQUE: l'app si registra su D-Bus con
+  // il suo ID e un secondo avvio attiva la prima istanza ed esce. Con
+  // non_unique (main.cc, dopo un aggiornamento) questa istanza resta per sé.
+  GApplicationFlags flags =
+      non_unique ? G_APPLICATION_NON_UNIQUE : G_APPLICATION_DEFAULT_FLAGS;
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
+                                     flags, nullptr));
 }

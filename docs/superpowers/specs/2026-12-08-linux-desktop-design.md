@@ -56,7 +56,7 @@ Dal sistema servono solo cose presenti su ogni desktop: GTK 3, Mesa/driver grafi
 
 - `BINARY_NAME` `wonderflix`, `APPLICATION_ID` **`it.wonderflix.WonderFlix`**: lo stesso ID dell'AppUserModelID di Windows. Su Wayland è l'`app_id` della finestra, e KDE e GNOME lo usano per trovare l'icona nel file `.desktop` dallo stesso nome (§8.3).
 - **Istanza unica**: si toglie `G_APPLICATION_NON_UNIQUE` dal template. Una seconda istanza attiva la prima, che si porta in primo piano (`gtk_window_present`) ed esce, come il mutex su Windows.
-- **Riavvio dopo l'aggiornamento**: con `--after-update=<pid>` il runner aspetta che quel processo sia uscito (al massimo 10 s, controllando `/proc/<pid>`) prima di registrarsi su D-Bus. Senza questa attesa la nuova versione troverebbe la vecchia ancora registrata, la attiverebbe e uscirebbe.
+- **Riavvio dopo l'aggiornamento**: con `--after-update=<pid>` il runner aspetta che quel processo sia uscito (al massimo 10 s, controllando `/proc/<pid>`) prima di registrarsi su D-Bus. Senza questa attesa la nuova versione troverebbe la vecchia ancora registrata, la attiverebbe e uscirebbe. Se dopo 10 s la vecchia è ancora viva, la nuova parte senza istanza unica (`G_APPLICATION_NON_UNIQUE`): una finestra della versione nuova si apre sempre.
 - Sfondo `#0A0A0A` prima del primo fotogramma, e finestra mostrata solo quando è pronta (`window_manager`, come su Windows).
 - Barra del titolo: quella del sistema (decorazioni del server su KDE). Si toglie la `GtkHeaderBar` che il template mette su GNOME, così la finestra ha lo stesso aspetto ovunque e lo schermo intero nativo non lascia barre.
 - Icona della finestra dalle risorse dell'app (la stessa di Windows, in PNG).
