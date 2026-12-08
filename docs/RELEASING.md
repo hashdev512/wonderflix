@@ -33,7 +33,7 @@ Prima di accenderla: passare i Secrets via `env:` invece che nello script, usare
    git push origin v0.1.1
    ```
    Il tag deve essere esattamente `v` + la versione di `app/pubspec.yaml`, altrimenti la pipeline si ferma.
-4. Attendi la fine di **Release** in *Actions*: la pipeline crea una GitHub Release in **bozza** con `WonderFlix-Setup-0.1.1.exe` e il suo `.sha256`; poi il job `android` aggiunge `WonderFlix-TV-0.1.1.apk` (armeabi-v7a + arm64-v8a, firmato con la chiave di rilascio) e il suo `.sha256`. Se la rilanci sullo stesso tag (*Re-run jobs*), la release esiste già: la pipeline sostituisce solo i file (`gh release upload --clobber`), note e stato restano. Se `android` fallisce, la bozza resta senza APK: non pubblicarla finché il job non è verde (le TV non vedrebbero l'aggiornamento), e il sito non esce.
+4. Attendi la fine di **Release** in *Actions*: la pipeline crea una GitHub Release in **bozza** con `WonderFlix-Setup-0.1.1.exe` e il suo `.sha256`; poi il job `android` aggiunge `WonderFlix-TV-0.1.1.apk` (armeabi-v7a + arm64-v8a, firmato con la chiave di rilascio) e il suo `.sha256`, e il job `linux` aggiunge `WonderFlix-0.1.1-x86_64.AppImage` e il suo `.sha256` (costruita su Ubuntu 24.04 con `app/linux/packaging/build_appimage.sh`). Se la rilanci sullo stesso tag (*Re-run jobs*), la release esiste già: la pipeline sostituisce solo i file (`gh release upload --clobber`), note e stato restano. Se `android` fallisce, la bozza resta senza APK: non pubblicarla finché il job non è verde (le TV non vedrebbero l'aggiornamento), e il sito non esce. Lo stesso per `linux`: non pubblicare la bozza senza l'AppImage (le app Linux salterebbero quella release); il sito invece esce lo stesso, perché non contiene l'AppImage.
 5. Scrivi le note di rilascio nella bozza (markdown: l'app le mostra così).
 6. **Solo se l'aggiornamento è obbligatorio** (compatibilità col server, bug gravi): aggiungi alle note la riga
    ```
@@ -51,12 +51,14 @@ Prima di accenderla: passare i Secrets via `env:` invece che nello script, usare
 - Obbligatorio: schermata bloccante con avanzamento e *Aggiorna ora*.
 - Mai durante la riproduzione: la barra o la schermata compaiono alla fine del video.
 - Errori (rete, hash non valido): solo nel log (`%LocalAppData%\WonderFlix\logs`), nuovo tentativo al controllo successivo.
+- Linux (solo se l'app è partita da un AppImage): scarica in `/tmp/WonderFlix`, verifica lo SHA-256, *Aggiorna* sostituisce il file AppImage al suo posto (stesso percorso, anche se il nome ha ancora la versione vecchia) e lo riapre. Se la cartella dell'AppImage non è scrivibile, *Aggiorna* apre la pagina della release. Log in `~/.local/state/wonderflix/logs`.
 
 ## Installazione
 
 - Per utente, senza permessi di amministratore: `%LocalAppData%\Programs\WonderFlix`.
 - Collegamenti su Start e Desktop; disinstallazione da *Impostazioni → App*.
 - La disinstallazione toglie il programma. Log, preferenze e credenziali restano (log in `%LocalAppData%\WonderFlix`, profili e token in `%AppData%\it.wonderflix\WonderFlix\flutter_secure_storage.dat`, un file cifrato con DPAPI).
+- Linux: l'AppImage non si installa; si mette in una cartella dell'utente (es. `~/Applications`) e si apre. A ogni avvio l'app scrive, se mancano o sono cambiati, `~/.local/share/applications/it.wonderflix.WonderFlix.desktop` e l'icona in `~/.local/share/icons/hicolor/256x256/apps/`. Per disinstallare: Impostazioni → "Rimuovi dal menu", poi si cancella il file. Profili e token stanno nel portachiavi (KWallet o GNOME Keyring), i log in `~/.local/state/wonderflix/logs`.
 
 ## Checklist dei test manuali
 
@@ -148,9 +150,27 @@ Prima di ogni release, su un utente di prova:
 - [ ] Nome del dispositivo con caratteri non ASCII (app 0.42.2, Fire TV): con il Fire TV chiamato "2° FireTVStick di …" (il nome che Amazon dà al secondo dispositivo) Quick Connect mostra il codice e il login con password entra; in Dashboard → Dispositivi il nome compare con il "°". Una 0.42.1 con quel nome mostra l'aggiornamento obbligatorio dalla schermata di login.
 - [ ] Impostazioni nuova UI — PC: colonna delle sezioni (clic scorre, voce accesa segue lo scorrimento, `?section=`), righe con "dove si salva", notifiche a gruppi con interruttore di gruppo, anteprima sottotitoli, tessera account con Esci rosso; sito su telefono: fila delle sezioni, dimensione sottotitoli a menu; TV: elenco con spiegazione a destra, pannello delle scelte (OK cambia, Indietro chiude e il focus torna sulla riga), anteprima nel pannello della dimensione, niente decodifica hardware.
 
+### Linux
+
+Sul PC Linux (CachyOS, KDE, Wayland) con l'AppImage della build locale. Poi un AppImage costruito su Ubuntu in una macchina virtuale Ubuntu 24.04 pulita: lì basta che parta, compaia nel menu e (con una build configurata) entri e riproduca un video. L'artefatto `wonderflix-linux` di **CI** è senza configurazione e si ferma su "Configurazione mancante"; quello di **Release** è configurato.
+
+- [ ] Doppio clic sull'AppImage da Dolphin (dopo `chmod +x`): l'app parte; al primo avvio compare "WonderFlix" nel menu delle applicazioni, con l'icona, e si avvia da lì. L'icona nella barra delle applicazioni è quella di WonderFlix.
+- [ ] Istanza unica: riaprendo dal menu o dal file mentre l'app è aperta, si porta davanti la finestra già aperta, senza una seconda istanza.
+- [ ] Widget media di Plasma durante un video: titolo, immagine, tempo; play/pausa, avanti/indietro dal widget; `playerctl -l` mostra WonderFlix e `playerctl play-pause` funziona. Chiudendo il player il widget si svuota.
+- [ ] Tasti multimediali della tastiera (play/pausa, successivo) durante un video.
+- [ ] Discord Rich Presence attiva e disattivata (Discord nativo; se c'è, anche Flatpak).
+- [ ] Notifiche del desktop (invito a un party, una notifica del server): compaiono con il nome WonderFlix, il clic apre la schermata giusta.
+- [ ] Portachiavi: con KWallet chiuso (o dopo un riavvio) l'accesso resta salvato; senza nessun portachiavi l'app avvisa "Serve un portachiavi" e non va in crash.
+- [ ] Aggiornamento da una versione vecchia: un AppImage più vecchio trova la release, *Aggiorna* sostituisce il file, l'app si riapre una sola volta con la versione nuova; il collegamento nel menu funziona ancora. AppImage in una cartella non scrivibile: *Aggiorna* apre la pagina della release.
+- [ ] Decodifica hardware: con un 4K HEVC o AV1 nel log di mpv c'è `vaapi` (Radeon/Intel con Mesa), e la CPU resta bassa.
+- [ ] Animazioni: Impostazioni → "Come il sistema"; con "Velocità delle animazioni" di Plasma su "Istantanea" le animazioni si riducono, rimesse normali tornano.
+- [ ] "Copia diagnostica" ha la riga "Linux: <distribuzione> · KDE · wayland · <kernel>"; "Apri cartella dei log" apre `~/.local/state/wonderflix/logs` nel file manager.
+- [ ] Finestra: su Wayland si ricorda la dimensione; su X11 anche la posizione.
+- [ ] Impostazioni → "Rimuovi dal menu": la voce sparisce dal menu delle applicazioni (e l'icona da `~/.local/share/icons`); riaprendo l'AppImage torna.
+
 ## Sito web
 
-Lo stesso tag `vX.Y.Z` fa partire anche il job `web` di **Release**, dopo quelli di Windows e della TV (`needs: [release, android]`: se uno dei due fallisce il sito non esce; il tag lo controllano già quei job): compila il sito (`flutter build web --wasm`, base `/wonderflix/`) con la stessa configurazione dei Secrets e lo copia con `rsync` in `~/wonderflix-web` sul server. Prima i file, poi `index.html`; i file che non esistono più vengono tolti. Il sito è su `https://hashvps.aiko.usbx.me/wonderflix/` e non ha bozza: va online appena il job finisce, anche se la release di Windows resta in bozza.
+Lo stesso tag `vX.Y.Z` fa partire anche il job `web` di **Release**, dopo quelli di Windows e della TV (`needs: [release, android]`: se uno dei due fallisce il sito non esce; il tag lo controllano già quei job; il job `linux` non lo aspetta, perché il sito non contiene l'AppImage): compila il sito (`flutter build web --wasm`, base `/wonderflix/`) con la stessa configurazione dei Secrets e lo copia con `rsync` in `~/wonderflix-web` sul server. Prima i file, poi `index.html`; i file che non esistono più vengono tolti. Il sito è su `https://hashvps.aiko.usbx.me/wonderflix/` e non ha bozza: va online appena il job finisce, anche se la release di Windows resta in bozza.
 
 Il job `web` copia anche l'APK della TV (artefatto `wonderflix-tv` del job `android`) come `build/web/tv.apk`, prima del primo `rsync`: l'indirizzo fisso `https://hashvps.aiko.usbx.me/wonderflix/tv.apk` (quello del codice di Downloader) dà sempre l'ultima versione taggata. Diventa pubblico al tag, appena il job `web` finisce, anche se la release di GitHub è ancora in bozza: chi installa con Downloader prende già quella versione (le TV già installate no, finché la release non è pubblicata).
 

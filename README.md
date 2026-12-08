@@ -1,16 +1,30 @@
 # WonderFlix
 
-Client desktop Windows per il server Jellyfin WonderFlix.
+Client per il server Jellyfin WonderFlix: app desktop per Windows e Linux, sito web e app per la TV (Fire TV, Android TV).
 
 ## Struttura
 
-- `app/`: l'app Flutter (Windows oggi, web in futuro); l'installer sta in `app/installer/`.
+- `app/`: l'app Flutter (Windows, Linux, web, Android TV); l'installer di Windows sta in `app/installer/`, lo script dell'AppImage in `app/linux/packaging/`.
 - `plugin/`: il plugin Jellyfin "WonderFlix Watch Party", vedi `plugin/README.md`.
 - `docs/`: documentazione, spec e piani.
 
+## Linux: scaricare e avviare l'AppImage
+
+L'app per Linux è un AppImage per PC x86_64: un solo file, niente installazione.
+
+1. Scarica `WonderFlix-X.Y.Z-x86_64.AppImage` dall'ultima release su GitHub (il file `.sha256` accanto serve a controllarlo: `sha256sum -c WonderFlix-X.Y.Z-x86_64.AppImage.sha256`).
+2. Mettilo in una cartella tua, per esempio `~/Applications`, e rendilo eseguibile: `chmod +x WonderFlix-X.Y.Z-x86_64.AppImage` (o dal file manager: Proprietà → Permessi → "Eseguibile").
+3. Doppio clic sul file. Al primo avvio WonderFlix compare nel menu delle applicazioni e da lì in poi si apre anche dal menu.
+
+L'app si aggiorna da sola sostituendo il file, se la cartella è scrivibile: per questo meglio una cartella tua che `/opt`. Non serve il pacchetto libfuse2 (il runtime dell'AppImage ha la sua libfuse); se l'AppImage non parte per un errore di FUSE (per esempio in un container o senza `fusermount`), avviala da terminale con `APPIMAGE_EXTRACT_AND_RUN=1 ./WonderFlix-X.Y.Z-x86_64.AppImage`.
+
+Per salvare l'accesso serve un portachiavi (KWallet o GNOME Keyring), presente di solito su KDE e GNOME. Per disinstallare: Impostazioni → "Rimuovi dal menu", poi cancella il file.
+
+Distribuzioni supportate (glibc 2.39 o più nuova): Ubuntu 24.04 e successive, Linux Mint 22+, Debian 13, Fedora 40+, openSUSE Tumbleweed, Arch e derivate (CachyOS, EndeavourOS, Manjaro). Ubuntu 22.04 e più vecchie no.
+
 ## Sviluppo
 
-Requisiti: Flutter 3.47.x (stable) con Visual Studio Build Tools (workload "Desktop development with C++" + componente "C++ ATL", richiesto da flutter_secure_storage).
+Requisiti: Flutter 3.47.x (stable); su Windows anche Visual Studio Build Tools (workload "Desktop development with C++" + componente "C++ ATL", richiesto da flutter_secure_storage).
 
 I comandi si lanciano da `app/`.
 
@@ -20,6 +34,8 @@ I comandi si lanciano da `app/`.
    ```bash
    flutter run -d windows --dart-define-from-file=config/wonderflix.json
    ```
+
+Su Linux servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev` (Ubuntu) o `clang cmake ninja pkgconf gtk3 mpv libsecret libnotify` (Arch); si avvia con `flutter run -d linux --dart-define-from-file=config/wonderflix.json` e l'AppImage si costruisce, dopo `flutter build linux --release --dart-define-from-file=config/wonderflix.json`, con `bash linux/packaging/build_appimage.sh X.Y.Z`. Un AppImage costruito in locale contiene le librerie del sistema su cui nasce: quelli da distribuire li fa la CI su Ubuntu 24.04.
 
 Test: `flutter test` · Analisi: `flutter analyze` · Localizzazioni: `flutter gen-l10n`
 
