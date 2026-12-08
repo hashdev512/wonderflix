@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/tv_back.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -109,6 +110,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final session = ref.watch(sessionControllerProvider);
     final quickConnectAsync = ref.watch(quickConnectEnabledProvider);
     final book = ref.watch(profilesProvider.select((p) => p.book));
+    // Linux senza portachiavi: l'accesso vale solo per questa esecuzione.
+    final keyringMissing = ref.watch(secureStorageFailingProvider);
     final signedOut = session is SessionSignedOut ? session : null;
     final expired = signedOut?.expired ?? false;
     final reloginId = signedOut?.reloginUserId;
@@ -242,8 +245,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             else
                               Text(l.loginTitle, style: WfText.display(34)),
                             SizedBox(height: gap),
+                            if (keyringMissing) ...[
+                              _Notice(l.loginKeyringMissing,
+                                  icon: LucideIcons.keyRound),
+                              SizedBox(height: gap),
+                            ],
                             if (expired && !_notYou) ...[
-                              _ExpiredNotice(l.sessionExpired),
+                              _Notice(l.sessionExpired),
                               SizedBox(height: gap),
                             ],
                             if (quickConnectAsync.isLoading)
@@ -362,11 +370,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// La sessione scaduta: un avviso neutro, non un errore (spec §9.2).
-class _ExpiredNotice extends StatelessWidget {
-  const _ExpiredNotice(this.message);
+/// Un avviso neutro, non un errore: la sessione scaduta (spec §9.2) o il
+/// portachiavi che manca su Linux.
+class _Notice extends StatelessWidget {
+  const _Notice(this.message, {this.icon = LucideIcons.clock});
 
   final String message;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -380,9 +390,9 @@ class _ExpiredNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(LucideIcons.clock, size: 16, color: WfColors.cream),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: WfColors.cream),
           ),
           const SizedBox(width: 10),
           Expanded(

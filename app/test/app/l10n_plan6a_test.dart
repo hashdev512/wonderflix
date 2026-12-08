@@ -18,5 +18,9 @@ void main() {
     expect(en.settingsAnimationsSystemLinux, 'Same as system');
     expect(it.settingsAnimationsHintLinux, contains('desktop'));
     expect(en.settingsAnimationsHintLinux, contains('desktop'));
+    // Il portachiavi su Linux (spec §6.8 dell'app per Linux).
+    expect(it.loginKeyringMissing, startsWith('Serve un portachiavi'));
+    expect(en.loginKeyringMissing, startsWith('A keyring is needed'));
+    expect(en.loginKeyringMissing, contains('KWallet or GNOME Keyring'));
   });
 }

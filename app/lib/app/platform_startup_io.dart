@@ -18,6 +18,8 @@ import '../core/media_session/mpris_media_session.dart';
 import '../core/media_session/smtc_media_session.dart';
 import '../core/platform/host_platform.dart';
 import '../core/platform/platform_info.dart';
+import '../core/storage/secret_service.dart';
+import '../core/storage/secret_service_dbus.dart';
 import '../features/discord/discord_providers.dart';
 import '../features/player/player_providers.dart';
 import 'window_setup.dart';
@@ -73,30 +75,43 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
     }
     return false;
   }
+  final linux = currentHostPlatform() == HostPlatform.linux;
+  // Su Linux il portachiavi va pronto prima della prima lettura dei profili
+  // (dopo `runApp`): su Plasma si avvia KWallet se non gira (spec §6.8
+  // dell'app per Linux). Intanto si prepara la finestra; al massimo qualche
+  // secondo, e non lancia mai.
+  final Future<SecretServiceStatus?> keyring =
+      linux ? prepareSecretService() : Future.value();
   // Carica libmpv: va fatto prima di creare qualunque Player.
   MediaKit.ensureInitialized();
   await setupWindow(prefs);
 
-  // Notifiche di Windows con l'identità del processo e dei collegamenti
-  // dell'installer (windows/runner/main.cpp, installer/wonderflix.iss):
-  // `local_notifier` usa appName come AppUserModelID. `ignore` perché il
-  // collegamento nel menu Start lo crea l'installer: con `requireCreate`
-  // la libreria riscriverebbe il suo AppUserModelID.
   try {
-    await localNotifier.setup(
-        appName: 'it.wonderflix.WonderFlix',
-        shortcutPolicy: ShortcutPolicy.ignore);
+    if (linux) {
+      // libnotify: il nome dell'app nelle notifiche.
+      await localNotifier.setup(appName: 'WonderFlix');
+    } else {
+      // Notifiche di Windows con l'identità del processo e dei collegamenti
+      // dell'installer (windows/runner/main.cpp, installer/wonderflix.iss):
+      // `local_notifier` usa appName come AppUserModelID. `ignore` perché il
+      // collegamento nel menu Start lo crea l'installer: con `requireCreate`
+      // la libreria riscriverebbe il suo AppUserModelID.
+      await localNotifier.setup(
+          appName: 'it.wonderflix.WonderFlix',
+          shortcutPolicy: ShortcutPolicy.ignore);
+    }
   } on Object catch (e) {
-    _log.warning('notifiche di Windows non disponibili: $e');
+    _log.warning('notifiche di sistema non disponibili: $e');
   }
 
   // Pannello media: se non si avvia, il player funziona lo stesso (senza
   // pannello e con i tasti multimediali gestiti dal player).
-  if (currentHostPlatform() == HostPlatform.linux) {
+  if (linux) {
     _mpris = await MprisMediaSession.start(raise: () async {
       await windowManager.show();
       await windowManager.focus();
     });
+    await keyring;
     return _mpris != null;
   }
   try {

@@ -8,14 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:wonderflix/app/router.dart';
 import 'package:wonderflix/core/jellyfin/auth_models.dart';
 import 'package:wonderflix/core/jellyfin/server_events.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/core/social/inbox_models.dart';
 import 'package:wonderflix/core/social/notifications_models.dart';
 import 'package:wonderflix/core/social/social_api.dart';
 import 'package:wonderflix/features/auth/session_controller.dart';
+import 'package:wonderflix/features/inbox/desktop_toasts.dart';
+import 'package:wonderflix/features/inbox/desktop_toasts_web.dart' as web;
 import 'package:wonderflix/features/inbox/inbox_controller.dart';
 import 'package:wonderflix/features/inbox/inbox_toaster.dart';
-import 'package:wonderflix/features/inbox/windows_toasts.dart';
-import 'package:wonderflix/features/inbox/windows_toasts_web.dart' as web;
 import 'package:wonderflix/features/settings/locale_controller.dart';
 import 'package:wonderflix/features/settings/notification_prefs_controller.dart';
 import 'package:wonderflix/features/social/social_providers.dart';
@@ -337,7 +338,9 @@ void main() {
   test('web_noToasts', () {
     // Lo stub del sito non fa niente, nemmeno chiamare il tocco.
     var clicked = false;
-    web.createToasts().show('t', 'b', () => clicked = true);
+    web
+        .createToasts(platform: HostPlatform.web)
+        .show('t', 'b', () => clicked = true);
     expect(clicked, isFalse);
   });
 }

@@ -82,7 +82,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     // Tiene aperto il WebSocket degli eventi finché si è autenticati.
     ref.watch(serverEventsBindingProvider);
-    // Le voci nuove della cassetta diventano notifiche di Windows.
+    // Le voci nuove della cassetta diventano notifiche di sistema.
     ref.watch(inboxToasterProvider);
     final session = ref.watch(sessionControllerProvider);
     final user = session is SessionSignedIn ? session.user : null;

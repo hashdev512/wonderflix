@@ -16,6 +16,7 @@
   "loginShowPassword": "Show password",
   "loginHidePassword": "Hide password",
   "sessionExpired": "Your session has expired, which happens after a while. Sign in again to get back in.",
+  "loginKeyringMissing": "A keyring is needed: KWallet or GNOME Keyring. Without one, your sign-in isn't saved and you'll have to sign in again next time.",
   "errorInvalidCredentials": "Wrong username or password.",
   "errorAccountDisabled": "Account disabled or access not allowed.",
   "errorServerUnreachable": "WonderFlix can't be reached. Check your connection.",

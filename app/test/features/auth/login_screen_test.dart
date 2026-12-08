@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wonderflix/app/motion.dart';
+import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/core/jellyfin/api_exception.dart';
 import 'package:wonderflix/core/storage/profile_store.dart';
 import 'package:wonderflix/features/auth/auth_providers.dart';
@@ -43,6 +44,16 @@ class _WaitingRunner implements QuickConnectRunner {
   Stream<QcState> run() => Stream.value(const QcWaiting('123456'));
 }
 
+/// Il portachiavi che non risponde (Linux senza Secret Service).
+class _FailingStorage extends SecureStorageStatus {
+  @override
+  bool build() => true;
+}
+
+const keyringNotice = 'Serve un portachiavi: KWallet o GNOME Keyring. '
+    'Senza, l\'accesso non resta salvato e alla prossima apertura dovrai '
+    'accedere di nuovo.';
+
 const expiredNotice = 'La sessione è scaduta, capita dopo un po\' di tempo. '
     'Accedi di nuovo per rientrare.';
 
@@ -55,6 +66,7 @@ void main() {
     MotionLevel motion = MotionLevel.reduced,
     List<StoredProfile> profiles = const [],
     bool tv = false,
+    bool keyringFailing = false,
   }) async {
     final fake = FakeSessionController(initial, loginError: loginError);
     final book = profiles.fold(const ProfileBook(), (b, p) => b.upsert(p));
@@ -69,6 +81,8 @@ void main() {
       quickConnectRunnerProvider.overrideWithValue(_RecordingRunner(() => 0)),
       profilesProvider
           .overrideWith(() => FixedProfiles(ProfilesState(book: book))),
+      if (keyringFailing)
+        secureStorageFailingProvider.overrideWith(_FailingStorage.new),
     ]);
     await tester.pump();
     return fake;
@@ -106,6 +120,20 @@ void main() {
   testWidgets('sessione scaduta: mostra l\'avviso', (tester) async {
     await pumpLogin(tester, initial: const SessionSignedOut(expired: true));
     expect(find.text(expiredNotice), findsOneWidget);
+  });
+
+  testWidgets('portachiavi che non risponde: lo dice prima dell\'accesso',
+      (tester) async {
+    await pumpLogin(tester, keyringFailing: true);
+    expect(find.text(keyringNotice), findsOneWidget);
+    expect(find.byIcon(LucideIcons.keyRound), findsOneWidget);
+    // L'accesso resta possibile: vale per questa esecuzione.
+    expect(find.byKey(const Key('login-submit')), findsOneWidget);
+  });
+
+  testWidgets('portachiavi a posto: nessun avviso', (tester) async {
+    await pumpLogin(tester);
+    expect(find.text(keyringNotice), findsNothing);
   });
 
   testWidgets('primo accesso: "Accedi a WonderFlix", etichette, autofill',

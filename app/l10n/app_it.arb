@@ -16,6 +16,7 @@
   "loginShowPassword": "Mostra la password",
   "loginHidePassword": "Nascondi la password",
   "sessionExpired": "La sessione è scaduta, capita dopo un po' di tempo. Accedi di nuovo per rientrare.",
+  "loginKeyringMissing": "Serve un portachiavi: KWallet o GNOME Keyring. Senza, l'accesso non resta salvato e alla prossima apertura dovrai accedere di nuovo.",
   "errorInvalidCredentials": "Nome utente o password errati.",
   "errorAccountDisabled": "Account disabilitato o accesso non consentito.",
   "errorServerUnreachable": "WonderFlix non è raggiungibile. Controlla la connessione.",

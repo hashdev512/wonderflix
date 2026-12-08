@@ -1,0 +1,66 @@
+import 'dart:async';
+
+import 'package:local_notifier/local_notifier.dart';
+import 'package:logging/logging.dart';
+
+import '../../core/platform/host_platform.dart';
+import 'desktop_toasts.dart';
+
+final _log = Logger('social');
+
+Toasts createToasts({required HostPlatform platform}) =>
+    _DesktopToasts(platform);
+
+/// L'azione che libnotify manda quando si tocca il corpo della notifica:
+/// Plasma e GNOME non la mostrano come pulsante.
+const _defaultAction = 'default';
+
+/// La notifica [title] / [body]; [onClick] quando la si tocca. Su Linux
+/// `local_notifier` non manda `onClick`, solo le azioni: il tocco arriva
+/// come azione [_defaultAction].
+LocalNotification desktopToast(
+  String title,
+  String body,
+  void Function() onClick, {
+  required HostPlatform platform,
+}) {
+  final linux = platform == HostPlatform.linux;
+  final toast = LocalNotification(
+    title: title,
+    body: body,
+    actions: linux ? [LocalNotificationAction(text: _defaultAction)] : null,
+  );
+  // `local_notifier` tiene ogni notifica tra i suoi ascoltatori finché non
+  // la si toglie. Scaduta resta: dal centro notifiche si può ancora toccare.
+  void clicked() {
+    localNotifier.removeListener(toast);
+    onClick();
+  }
+
+  if (linux) {
+    toast.onClickAction = (_) => clicked();
+  } else {
+    toast.onClick = clicked;
+  }
+  toast.onClose = (reason) {
+    if (reason == LocalNotificationCloseReason.userCanceled) {
+      localNotifier.removeListener(toast);
+    }
+  };
+  return toast;
+}
+
+class _DesktopToasts implements Toasts {
+  const _DesktopToasts(this._platform);
+
+  final HostPlatform _platform;
+
+  @override
+  void show(String title, String body, void Function() onClick) {
+    final toast = desktopToast(title, body, onClick, platform: _platform);
+    // Una notifica che non parte non deve fermare l'app.
+    unawaited(toast.show().catchError((Object error) {
+      _log.info('notifica di sistema non mostrata: ${error.runtimeType}');
+    }));
+  }
+}

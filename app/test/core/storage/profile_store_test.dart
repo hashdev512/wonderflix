@@ -404,4 +404,54 @@ void main() {
     expect((await store().read()).profiles.single.userId, 'u1');
     expect((await dev.read()).profiles.single.userId, 'u2');
   });
+
+  group('esito dell\'accesso allo storage (portachiavi, spec §6.8)', () {
+    test('lettura e scrittura riuscite: true', () async {
+      final results = <bool>[];
+      final ok = SecureProfileStore(
+          legacyDeviceId: 'dev', onStorageAccess: results.add);
+      await ok.read();
+      await ok.write(const ProfileBook().upsert(profile('u1')));
+      expect(results, [true, true]);
+    });
+
+    test('lettura che lancia (nessun Secret Service): false', () async {
+      final results = <bool>[];
+      final failing = SecureProfileStore(
+          storage: const ThrowingReadStorage(),
+          legacyDeviceId: 'dev',
+          onStorageAccess: results.add);
+      expect((await failing.read()).isEmpty, isTrue);
+      expect(results, [false]);
+    });
+
+    test('sessione di prima che non si legge: false', () async {
+      final results = <bool>[];
+      final failing = SecureProfileStore(
+          storage: FlakyReadStorage(onlyKey: SecureSessionStore.key),
+          legacyDeviceId: 'dev',
+          onStorageAccess: results.add);
+      await failing.read();
+      expect(results.last, isFalse);
+    });
+
+    test('scrittura che lancia: false, e l\'errore arriva a chi salva',
+        () async {
+      final results = <bool>[];
+      final failing = SecureProfileStore(
+          storage: const ThrowingWriteStorage(),
+          legacyDeviceId: 'dev',
+          onStorageAccess: results.add);
+      await expectLater(
+          failing.write(const ProfileBook().upsert(profile('u1'))),
+          throwsA(isA<Exception>()));
+      expect(results, [false]);
+    });
+
+    test('senza callback non cambia niente', () async {
+      final failing = SecureProfileStore(
+          storage: const ThrowingReadStorage(), legacyDeviceId: 'dev');
+      expect((await failing.read()).isEmpty, isTrue);
+    });
+  });
 }

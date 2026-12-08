@@ -5,6 +5,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../core/platform/platform_info.dart';
 import '../core/system/native_fullscreen.dart';
 
 const _boundsKey = 'window_bounds';
@@ -42,6 +43,56 @@ bool shouldSaveBounds({
 }) =>
     !minimized && !maximized && !fullScreen;
 
+/// Cosa rimettere della finestra all'avvio (vedi [boundsToRestore]).
+sealed class WindowRestore {
+  const WindowRestore();
+}
+
+/// Posizione e dimensione (Windows, X11).
+final class RestoreBounds extends WindowRestore {
+  const RestoreBounds(this.bounds);
+
+  final Rect bounds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RestoreBounds && other.bounds == bounds;
+
+  @override
+  int get hashCode => bounds.hashCode;
+}
+
+/// Solo la dimensione (Wayland).
+final class RestoreSize extends WindowRestore {
+  const RestoreSize(this.size);
+
+  final Size size;
+
+  @override
+  bool operator ==(Object other) => other is RestoreSize && other.size == size;
+
+  @override
+  int get hashCode => size.hashCode;
+}
+
+/// La sessione di Linux è Wayland ([env] è l'ambiente del processo).
+bool isWaylandSession(Map<String, String> env) =>
+    env['XDG_SESSION_TYPE'] == 'wayland';
+
+/// Su Wayland la posizione la decide il compositor (spec §6.7 dell'app per
+/// Linux): si rimette solo la dimensione salvata, e [displays] non serve.
+/// Altrove posizione e dimensione, se [saved] si vede su uno dei
+/// [displays]. `null`: dimensione e centro di default (`WindowOptions`).
+WindowRestore? boundsToRestore(
+  Rect? saved,
+  List<Rect> displays, {
+  required bool wayland,
+}) {
+  if (saved == null) return null;
+  if (wayland) return RestoreSize(saved.size);
+  return isVisibleOnAnyDisplay(saved, displays) ? RestoreBounds(saved) : null;
+}
+
 Future<List<Rect>> _currentDisplayRects() async {
   final displays = await screenRetriever.getAllDisplays();
   return displays
@@ -61,9 +112,19 @@ Future<void> setupWindow(SharedPreferences prefs) async {
     center: true,
     backgroundColor: Color(0xFF0A0A0A),
   );
+  // Su Wayland gli schermi non servono: la posizione non si usa.
+  final wayland = isWaylandSession(environment());
   await windowManager.waitUntilReadyToShow(options, () async {
-    if (saved != null && isVisibleOnAnyDisplay(saved, await _currentDisplayRects())) {
-      await windowManager.setBounds(saved);
+    final displays = saved == null || wayland
+        ? const <Rect>[]
+        : await _currentDisplayRects();
+    switch (boundsToRestore(saved, displays, wayland: wayland)) {
+      case RestoreBounds(:final bounds):
+        await windowManager.setBounds(bounds);
+      case RestoreSize(:final size):
+        await windowManager.setSize(size);
+      case null:
+        break;
     }
     await windowManager.show();
     await windowManager.focus();

@@ -201,12 +201,16 @@ abstract interface class ProfileStore {
 /// legge come vuoto un file che non riesce ad aprire (senza eccezione), e
 /// cancella un file che non riesce a decifrare o a leggere prima di lanciare.
 /// In quei casi i profili sono persi come con dati rovinati.
+///
+/// Su Linux lo storage è il portachiavi (Secret Service, via libsecret):
+/// senza KWallet o GNOME Keyring ogni lettura e scrittura lancia.
 class SecureProfileStore implements ProfileStore {
   SecureProfileStore({
     FlutterSecureStorage? storage,
     this.key = defaultKey,
     this.legacyKey = SecureSessionStore.key,
     required this.legacyDeviceId,
+    this.onStorageAccess,
   }) : _storage = storage ?? const FlutterSecureStorage();
 
   static const defaultKey = 'wonderflix.profiles';
@@ -221,6 +225,11 @@ class SecureProfileStore implements ProfileStore {
   /// dell'istanza di sviluppo).
   final String legacyDeviceId;
 
+  /// Dopo ogni accesso allo storage: `true` se è riuscito, `false` se ha
+  /// lanciato. Su Linux dice alla schermata di accesso che manca il
+  /// portachiavi (spec §6.8 dell'app per Linux).
+  final void Function(bool ok)? onStorageAccess;
+
   /// L'ultima lettura ha lanciato un'eccezione: i profili salvati possono
   /// esserci ancora, e un salvataggio non deve sovrascriverli alla cieca.
   bool _readFailed = false;
@@ -233,9 +242,11 @@ class SecureProfileStore implements ProfileStore {
     } on Object catch (error) {
       _readFailed = true;
       _log.warning('profili non letti: ${error.runtimeType}');
+      onStorageAccess?.call(false);
       return const ProfileBook();
     }
     _readFailed = false;
+    onStorageAccess?.call(true);
     if (raw == null) return _migrate();
     try {
       return ProfileBook.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -258,6 +269,7 @@ class SecureProfileStore implements ProfileStore {
       // Come per i profili, il prossimo salvataggio rilegge prima (e migra).
       _readFailed = true;
       _log.warning('sessione di prima non letta: ${error.runtimeType}');
+      onStorageAccess?.call(false);
       return const ProfileBook();
     }
     if (session == null) return const ProfileBook();
@@ -304,7 +316,13 @@ class SecureProfileStore implements ProfileStore {
       }
       toWrite = _withStored(book, stored);
     }
-    await _storage.write(key: key, value: jsonEncode(toWrite.toJson()));
+    try {
+      await _storage.write(key: key, value: jsonEncode(toWrite.toJson()));
+    } on Object {
+      onStorageAccess?.call(false);
+      rethrow;
+    }
+    onStorageAccess?.call(true);
     return toWrite;
   }
 
