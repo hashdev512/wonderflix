@@ -62,7 +62,8 @@ class DiscordFrameReader {
 /// La pipe locale di Discord. Tutte le operazioni sono sincrone e non
 /// bloccano: [read] restituisce solo i byte già arrivati.
 abstract class DiscordPipe {
-  /// Apre `\\.\pipe\discord-ipc-0..9`; `false` se Discord non è aperto.
+  /// Apre `\\.\pipe\discord-ipc-0..9` su Windows, il socket Unix
+  /// `discord-ipc-0..9` su Linux; `false` se Discord non è aperto.
   bool open();
 
   /// Lancia [DiscordPipeException] se la pipe è chiusa.
