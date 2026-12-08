@@ -34,8 +34,13 @@ List<String> discordSocketPaths(Map<String, String> env) {
 // si usa mai.
 final _libc = DynamicLibrary.open('libc.so.6');
 
+// `isLeaf`: chiamate brevi che non tornano mai in Dart. Senza il passaggio
+// dalla VM tra la chiamata e la lettura di errno, la VM non ha occasione di
+// cambiare errno nel frattempo. `connect` no: su un socket Unix può bloccare
+// (coda di Discord piena), e una chiamata leaf ferma anche la VM; il suo
+// errno non si legge.
 final _socket = _libc.lookupFunction<Int32 Function(Int32, Int32, Int32),
-    int Function(int, int, int)>('socket');
+    int Function(int, int, int)>('socket', isLeaf: true);
 
 final _connect = _libc.lookupFunction<
     Int32 Function(Int32, Pointer<Uint8>, Uint32),
@@ -43,17 +48,18 @@ final _connect = _libc.lookupFunction<
 
 final _send = _libc.lookupFunction<
     IntPtr Function(Int32, Pointer<Uint8>, Size, Int32),
-    int Function(int, Pointer<Uint8>, int, int)>('send');
+    int Function(int, Pointer<Uint8>, int, int)>('send', isLeaf: true);
 
 final _recv = _libc.lookupFunction<
     IntPtr Function(Int32, Pointer<Uint8>, Size, Int32),
-    int Function(int, Pointer<Uint8>, int, int)>('recv');
+    int Function(int, Pointer<Uint8>, int, int)>('recv', isLeaf: true);
 
-final _close =
-    _libc.lookupFunction<Int32 Function(Int32), int Function(int)>('close');
+final _close = _libc.lookupFunction<Int32 Function(Int32), int Function(int)>(
+    'close',
+    isLeaf: true);
 
 final _errnoLocation = _libc.lookupFunction<Pointer<Int32> Function(),
-    Pointer<Int32> Function()>('__errno_location');
+    Pointer<Int32> Function()>('__errno_location', isLeaf: true);
 
 int get _errno => _errnoLocation().value;
 
@@ -75,8 +81,9 @@ const _sunPathMax = 107;
 const _readChunk = 64 * 1024;
 
 /// [DiscordPipe] sul socket Unix `discord-ipc-N` di Discord per Linux. Le
-/// chiamate a libc sono sincrone; [read] usa `MSG_DONTWAIT` e quindi non
-/// blocca, come la pipe di Windows.
+/// chiamate a libc sono sincrone; [read] e [write] usano `MSG_DONTWAIT` e
+/// quindi non bloccano, come la pipe di Windows: un Discord bloccato che non
+/// legge più non ferma il thread dell'interfaccia.
 class UnixDiscordPipe implements DiscordPipe {
   UnixDiscordPipe({Map<String, String>? env})
       : _env = env ?? Platform.environment;
@@ -127,10 +134,18 @@ class UnixDiscordPipe implements DiscordPipe {
       buffer.asTypedList(bytes.length).setAll(0, bytes);
       var sent = 0;
       while (sent < bytes.length) {
-        final n = _send(fd, buffer + sent, bytes.length - sent, _msgNoSignal);
+        final n = _send(fd, buffer + sent, bytes.length - sent,
+            _msgNoSignal | _msgDontWait);
         if (n < 0) {
           final errno = _errno;
           if (errno == _eintr) continue;
+          // Buffer del socket pieno: Discord non legge. Aspettare
+          // bloccherebbe l'app; il messaggio è già a metà, quindi si lascia
+          // cadere la connessione e il client la riapre.
+          if (errno == _eagain) {
+            throw const DiscordPipeException(
+                'Discord non legge: buffer del socket pieno');
+          }
           throw DiscordPipeException('scrittura non riuscita (errno $errno)');
         }
         sent += n;

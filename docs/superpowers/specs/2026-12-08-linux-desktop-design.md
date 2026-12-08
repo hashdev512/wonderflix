@@ -81,7 +81,7 @@ Su Linux il pannello media di sistema è MPRIS: il widget multimediale di Plasma
 - `org.mpris.MediaPlayer2`: `Identity` "WonderFlix", `DesktopEntry` "it.wonderflix.WonderFlix", `CanRaise` true. `Raise` porta la finestra in primo piano.
 - `org.mpris.MediaPlayer2.Player`:
   - `Metadata`: `xesam:title` (titolo), `xesam:artist` (sottotitolo, es. "S1 E3 · Nome episodio"), `mpris:artUrl` (l'URL dell'immagine Jellyfin), `mpris:length`, `mpris:trackid`.
-  - `PlaybackStatus`: Playing, Paused, Stopped. `Position` dalla timeline.
+  - `PlaybackStatus`: Playing, Paused, Stopped. `Position` dalla timeline. Se la posizione data dal player si discosta di più di 1,5 s da quella prevista (salto, ripresa, watch party), segnale `Seeked` (in µs).
   - `CanGoNext` e `CanGoPrevious` da `setNextEnabled` e `setPreviousEnabled`. `CanPlay`, `CanPause` e `CanControl` true. `CanSeek` false, perché `MediaButton` non ha il salto.
   - `Play`, `Pause`, `Next`, `Previous` e `Stop` diventano i `MediaButton` corrispondenti. `PlayPause` diventa play o pause secondo lo stato attuale.
 - `clear()` mette Stopped e svuota i metadati. Il nome resta registrato fino a `dispose()`.
@@ -90,11 +90,11 @@ Su Linux il pannello media di sistema è MPRIS: il widget multimediale di Plasma
 
 ### 6.2 Notifiche
 
-`local_notifier` su Linux usa libnotify e gestisce già il clic sulle azioni. `setup` prende `appName: 'WonderFlix'`. L'AppUserModelID serve solo a Windows. `windows_toasts*.dart` diventa `desktop_toasts*.dart`, perché lo stesso codice serve ai due sistemi.
+`local_notifier` su Linux usa libnotify e gestisce già il clic sulle azioni. `setup` prende `appName: 'WonderFlix'`. Su Linux la libreria non dà mai il motivo della chiusura, quindi ogni notifica chiusa smette di essere ascoltata (su Windows solo quelle chiuse dall'utente). L'AppUserModelID serve solo a Windows. `windows_toasts*.dart` diventa `desktop_toasts*.dart`, perché lo stesso codice serve ai due sistemi.
 
 ### 6.3 Discord
 
-`UnixDiscordPipe implements DiscordPipe`, con le funzioni di libc via FFI (`socket`, `connect`, `send`, `recv` con `MSG_DONTWAIT`, `close`). Così l'interfaccia resta sincrona e non bloccante, come quella di Windows.
+`UnixDiscordPipe implements DiscordPipe`, con le funzioni di libc via FFI (`socket`, `connect`, `close`, e `send` e `recv` con `MSG_DONTWAIT`; tutte `isLeaf` tranne `connect`, così `errno` è affidabile). Così l'interfaccia resta sincrona e non bloccante, come quella di Windows: con il buffer del socket pieno (Discord bloccato che non legge) `send` dà `EAGAIN`, la scrittura lancia `DiscordPipeException` e la connessione si riapre, invece di fermare il thread dell'interfaccia.
 
 Cartelle in cui si cerca `discord-ipc-0..9`, in quest'ordine:
 - la cartella base: `$XDG_RUNTIME_DIR`, altrimenti `$TMPDIR`, `$TMP`, `$TEMP`, `/tmp`;

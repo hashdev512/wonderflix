@@ -82,6 +82,27 @@ void main() {
     await client.close();
   });
 
+  test('Discord bloccato che non legge: write lancia invece di bloccare l\'app',
+      () async {
+    // Il server accetta ma non legge mai: il buffer del socket si riempie.
+    server = await ServerSocket.bind(
+        InternetAddress('${dir.path}/discord-ipc-0',
+            type: InternetAddressType.unix),
+        0);
+    final accepted = Completer<Socket>();
+    final sub = server!.listen(accepted.complete);
+    addTearDown(sub.cancel);
+    expect(pipe.open(), isTrue);
+    // Nessuno ascolta il socket accettato: Dart non ne legge niente.
+    final client = await accepted.future;
+    addTearDown(client.destroy);
+
+    // Molto più del buffer di un socket Unix (qualche centinaio di KB). Senza
+    // MSG_DONTWAIT send resterebbe ferma qui per sempre.
+    final big = Uint8List(32 * 1024 * 1024);
+    expect(() => pipe.write(big), throwsA(isA<DiscordPipeException>()));
+  });
+
   test('il Flatpak si trova nella sua sottocartella', () async {
     await Directory('${dir.path}/app/com.discordapp.Discord')
         .create(recursive: true);

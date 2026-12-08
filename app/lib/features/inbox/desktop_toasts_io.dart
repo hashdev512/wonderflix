@@ -31,7 +31,8 @@ LocalNotification desktopToast(
     actions: linux ? [LocalNotificationAction(text: _defaultAction)] : null,
   );
   // `local_notifier` tiene ogni notifica tra i suoi ascoltatori finché non
-  // la si toglie. Scaduta resta: dal centro notifiche si può ancora toccare.
+  // la si toglie. Su Windows, scaduta resta: dal centro notifiche si può
+  // ancora toccare.
   void clicked() {
     localNotifier.removeListener(toast);
     onClick();
@@ -42,8 +43,12 @@ LocalNotification desktopToast(
   } else {
     toast.onClick = clicked;
   }
+  // Su Linux `local_notifier` non dà mai il motivo della chiusura (sempre
+  // `unknown`): si smette di ascoltare a ogni chiusura, se no gli ascoltatori
+  // crescerebbero all'infinito. Un clic arriva prima della chiusura
+  // (libnotify riceve ActionInvoked, poi NotificationClosed).
   toast.onClose = (reason) {
-    if (reason == LocalNotificationCloseReason.userCanceled) {
+    if (linux || reason == LocalNotificationCloseReason.userCanceled) {
       localNotifier.removeListener(toast);
     }
   };

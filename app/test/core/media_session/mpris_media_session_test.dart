@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonderflix/core/media_session/media_session.dart';
@@ -223,6 +224,77 @@ void main() {
     // Stesso elemento: stesso trackid.
     expect(await property('Position'),
         DBusInt64(const Duration(seconds: 8).inMicroseconds));
+  });
+
+  group('Seeked', () {
+    var now = DateTime(2026, 12, 8, 20);
+
+    /// I `Seeked` mandati, in microsecondi.
+    List<int> seeks() => [
+          for (final s in bus.signals)
+            if (s.interface == mprisPlayerInterface && s.name == 'Seeked')
+              s.values.single.asInt64(),
+        ];
+
+    Future<void> timeline(int seconds, {int millis = 0}) =>
+        session.setTimeline(
+            position: Duration(seconds: seconds, milliseconds: millis),
+            duration: const Duration(hours: 2));
+
+    void advance(Duration d) => now = now.add(d);
+
+    test('solo quando la posizione salta rispetto a quella prevista',
+        () async {
+      await withClock(Clock(() => now), () async {
+        await session.setMetadata(title: 'Heat');
+        await session.setPlaying(true);
+        // Ripresa da 10 s: un salto da 0.
+        await timeline(10);
+        expect(seeks(), [10000000]);
+
+        // Riproduzione normale: 5 s dopo, 15 s. Niente segnale.
+        advance(const Duration(seconds: 5));
+        await timeline(15);
+        // Scarto piccolo (aggiornamenti in ritardo, buffering breve).
+        advance(const Duration(seconds: 1));
+        await timeline(17, millis: 400);
+        expect(seeks(), [10000000]);
+
+        // Salto in avanti e indietro.
+        advance(const Duration(seconds: 1));
+        await timeline(60);
+        advance(const Duration(seconds: 1));
+        await timeline(30);
+        expect(seeks(), [10000000, 60000000, 30000000]);
+      });
+    });
+
+    test('in pausa la posizione non avanza: stessa posizione, niente segnale',
+        () async {
+      await withClock(Clock(() => now), () async {
+        await session.setMetadata(title: 'Heat');
+        await timeline(0);
+        await session.setPlaying(true);
+        advance(const Duration(seconds: 3));
+        await timeline(3);
+        await session.setPlaying(false);
+        advance(const Duration(seconds: 20));
+        await timeline(3);
+        expect(seeks(), isEmpty);
+        // Spostata in pausa: segnale.
+        await timeline(40);
+        expect(seeks(), [40000000]);
+      });
+    });
+
+    test('dopo clear niente segnale', () async {
+      await withClock(Clock(() => now), () async {
+        await session.setMetadata(title: 'Heat');
+        await session.clear();
+        await timeline(100);
+        expect(seeks(), isEmpty);
+      });
+    });
   });
 
   test('setTimeline dopo clear non rimette i metadati', () async {

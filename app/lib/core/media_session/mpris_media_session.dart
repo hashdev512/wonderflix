@@ -22,6 +22,11 @@ class MprisMediaSession implements MediaSession {
   /// deve restare appeso a un bus che non risponde.
   static const _timeout = Duration(seconds: 5);
 
+  /// Scarto tra la posizione data dal player e quella prevista oltre il
+  /// quale c'è stato un salto (`Seeked`). Sotto, sono aggiornamenti in
+  /// ritardo o un breve buffering.
+  static const _seekThreshold = Duration(milliseconds: 1500);
+
   /// Si registra sul bus di sessione ([client], nei test un bus finto o
   /// privato). `null` se il bus non c'è o il nome è già preso: l'app usa
   /// allora [NoopMediaSession]. La sessione è proprietaria del client e lo
@@ -135,6 +140,16 @@ class MprisMediaSession implements MediaSession {
     }
   }
 
+  Future<void> _emitSeeked(Duration position) async {
+    if (_disposed) return;
+    try {
+      await _object?.emitSignal(mprisPlayerInterface, 'Seeked',
+          [DBusInt64(position.inMicroseconds)]);
+    } on Object catch (e) {
+      _log.warning('pannello media: $e');
+    }
+  }
+
   void _press(String method) {
     final button = mprisButton(method,
         status: _status, canGoNext: _canGoNext, canGoPrevious: _canGoPrevious);
@@ -167,15 +182,19 @@ class MprisMediaSession implements MediaSession {
     await _emit(const ['PlaybackStatus']);
   }
 
-  /// La posizione non si emette: lo spec vuole che i client la chiedano.
-  /// La durata sì, nei metadati, quando cambia.
+  /// La posizione non si emette: lo spec vuole che i client la chiedano e
+  /// la facciano avanzare da soli. Se però si discosta da quella prevista di
+  /// più di [_seekThreshold] (salto, ripresa, watch party) si manda
+  /// `Seeked`, così il widget non resta indietro. La durata va nei metadati,
+  /// quando cambia.
   @override
   Future<void> setTimeline(
       {required Duration position, required Duration duration}) async {
+    final jump = (position - _currentPosition).abs() > _seekThreshold;
     _setPosition(position);
-    if (_item == null || duration <= Duration.zero || duration == _length) {
-      return;
-    }
+    if (_item == null) return;
+    if (jump) await _emitSeeked(position);
+    if (duration <= Duration.zero || duration == _length) return;
     _length = duration;
     _rebuildMetadata();
     await _emit(const ['Metadata']);

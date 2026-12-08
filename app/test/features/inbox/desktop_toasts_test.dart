@@ -38,4 +38,26 @@ void main() {
     expect(localNotifier.listeners, isNot(contains(toast)));
     expect(clicks, 0);
   });
+
+  test('Linux: ogni chiusura smette di ascoltare (il motivo non arriva mai)',
+      () {
+    var clicks = 0;
+    final toast = desktopToast('Titolo', 'Testo', () => clicks++,
+        platform: HostPlatform.linux);
+    expect(localNotifier.listeners, contains(toast));
+    toast.onClose!(LocalNotificationCloseReason.unknown);
+    expect(localNotifier.listeners, isNot(contains(toast)));
+    expect(clicks, 0);
+  });
+
+  test('Windows: scaduta resta in ascolto (dal centro notifiche si tocca '
+      'ancora)', () {
+    final toast = desktopToast('Titolo', 'Testo', () {},
+        platform: HostPlatform.windows);
+    toast.onClose!(LocalNotificationCloseReason.timedOut);
+    toast.onClose!(LocalNotificationCloseReason.unknown);
+    expect(localNotifier.listeners, contains(toast));
+    toast.onClose!(LocalNotificationCloseReason.userCanceled);
+    expect(localNotifier.listeners, isNot(contains(toast)));
+  });
 }
