@@ -798,7 +798,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       _overrides.apply(
         item.id,
         watched
-            ? current.copyWith(played: true)
+            ? UserDataOverrides.watchedData(current)
             : current.copyWith(
                 playbackPositionTicks: ticks,
                 playedPercentage: runtime == null || runtime == 0

@@ -83,11 +83,19 @@ void main() {
     expect(find.text('player m1 -'), findsOneWidget);
   });
 
-  testWidgets('film già visto: dall\'inizio', (tester) async {
+  testWidgets('film già visto senza punto di ripresa: dall\'inizio',
+      (tester) async {
+    await pumpLauncher(tester, testItem(id: 'm1', played: true));
+    await tapPlay(tester);
+    expect(find.text('player m1 -'), findsOneWidget);
+  });
+
+  testWidgets('film già visto che si sta riguardando: da dove era',
+      (tester) async {
     await pumpLauncher(
         tester, testItem(id: 'm1', played: true, positionTicks: minutes23));
     await tapPlay(tester);
-    expect(find.text('player m1 -'), findsOneWidget);
+    expect(find.text('player m1 1380000'), findsOneWidget);
   });
 
   testWidgets('i dati utente aggiornati hanno la precedenza', (tester) async {

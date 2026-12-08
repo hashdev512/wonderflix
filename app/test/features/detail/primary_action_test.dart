@@ -23,9 +23,19 @@ void main() {
     expect(primaryActionLabel(l, action), 'Riprendi da 23:14');
   });
 
-  test('film già visto → Riproduci', () {
-    final movie = testItem(played: true, positionTicks: 100);
+  test('film già visto, senza punto di ripresa → Riproduci', () {
+    final movie = testItem(played: true);
     expect(primaryActionFor(movie, movie.userData), isA<PlayAction>());
+  });
+
+  test('film già visto che si sta riguardando → Riprendi', () {
+    final movie =
+        testItem(played: true, positionTicks: 13940000000, playedPercentage: 20);
+    final action = primaryActionFor(movie, movie.userData);
+    expect(action, isA<ResumeAction>());
+    expect((action as ResumeAction).position,
+        const Duration(minutes: 23, seconds: 14));
+    expect(primaryActionLabel(l, action), 'Riprendi da 23:14');
   });
 
   test('episodio: codice nella label', () {

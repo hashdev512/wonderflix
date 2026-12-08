@@ -87,7 +87,13 @@ class UserItemData {
   /// Avanzamento 0–1; `null` se non iniziato o già visto.
   double? get progress {
     final percentage = playedPercentage;
-    if (played || percentage == null || percentage <= 0) return null;
+    // Un titolo visto che si sta riguardando ha di nuovo un minutaggio: la
+    // barra torna. Le serie viste non ne hanno, e restano senza barra.
+    if ((played && playbackPositionTicks == 0) ||
+        percentage == null ||
+        percentage <= 0) {
+      return null;
+    }
     return (percentage / 100).clamp(0.0, 1.0);
   }
 

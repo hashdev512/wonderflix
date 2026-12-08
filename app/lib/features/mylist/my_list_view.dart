@@ -24,17 +24,15 @@ enum MyListGroup { resume, start, watched }
 /// Con più preferiti di così (tutte le schede) compaiono generi e ricerca.
 const myListRefinementsThreshold = 24;
 
-/// Spec §6.1. Film: visto se `played`, da continuare se ha un punto di
-/// ripresa, altrimenti da iniziare. Serie: vista se non restano episodi da
+/// Spec §6.1. Film: da continuare se ha un punto di ripresa (anche se già
+/// visto: lo si sta riguardando), visto se `played`, altrimenti da iniziare. Serie: vista se non restano episodi da
 /// vedere; da continuare se ne ha visti (`playedPercentage`, o senza di lui
 /// meno episodi da vedere che nella serie); da iniziare negli altri casi, anche senza
 /// conteggi.
 MyListGroup myListGroup(JellyfinItem item, UserItemData data) {
   if (item.kind != ItemKind.series) {
-    if (data.played) return MyListGroup.watched;
-    return data.playbackPositionTicks > 0
-        ? MyListGroup.resume
-        : MyListGroup.start;
+    if (data.playbackPositionTicks > 0) return MyListGroup.resume;
+    return data.played ? MyListGroup.watched : MyListGroup.start;
   }
   final unplayed = data.unplayedItemCount;
   if (unplayed == null) return MyListGroup.start;

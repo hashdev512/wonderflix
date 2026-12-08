@@ -175,6 +175,12 @@ void main() {
     expect(data.copyWith(played: false).progress, 0.5);
   });
 
+  test('progress c\'è per un titolo visto che si sta riguardando', () {
+    const data = UserItemData(
+        played: true, playbackPositionTicks: 500, playedPercentage: 40);
+    expect(data.progress, 0.4);
+  });
+
   test('ItemKind.parse', () {
     expect(ItemKind.parse('Series'), ItemKind.series);
     expect(ItemKind.parse(''), ItemKind.other);

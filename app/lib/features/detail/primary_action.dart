@@ -20,8 +20,11 @@ final class ResumeAction extends PrimaryAction {
   final Duration position;
 }
 
+/// "Riprendi" se c'è un punto di ripresa, anche se il titolo è già visto: chi
+/// riguarda un film lo ritrova "visto" su Jellyfin con il minutaggio della
+/// nuova visione. Segnarlo come visto azzera il minutaggio sul server.
 PrimaryAction primaryActionFor(JellyfinItem target, UserItemData userData) =>
-    userData.playbackPositionTicks > 0 && !userData.played
+    userData.playbackPositionTicks > 0
         ? ResumeAction(target, userData.playbackPosition)
         : PlayAction(target);
 

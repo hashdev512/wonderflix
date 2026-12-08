@@ -136,6 +136,18 @@ void main() {
     expect(overrides().effective(item).played, isFalse);
   });
 
+  test('togglePlayed su un titolo iniziato: visto e senza punto di ripresa',
+      () async {
+    final item = testItem(positionTicks: 500, playedPercentage: 20);
+    api.error = const ServerUnreachableException();
+    final pending = overrides().togglePlayed(item);
+    final now = overrides().effective(item);
+    expect(now.played, isTrue, reason: 'ottimistico');
+    expect(now.playbackPositionTicks, 0);
+    expect(now.progress, isNull);
+    await expectLater(pending, throwsA(isA<ServerUnreachableException>()));
+  });
+
   test('setPlaybackPosition: subito a 0 senza avanzamento, visto intatto',
       () async {
     final item = testItem(positionTicks: 500, playedPercentage: 20, played: true);

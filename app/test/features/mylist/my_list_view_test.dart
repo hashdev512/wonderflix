@@ -97,6 +97,11 @@ void main() {
           [MyListGroup.watched, MyListGroup.resume, MyListGroup.start]);
     });
 
+    test('film visto che si sta riguardando: da continuare', () {
+      final f = fav('fr', played: true, position: 10);
+      expect(myListGroup(f, f.userData), MyListGroup.resume);
+    });
+
     test('serie: vista tutta, iniziata, mai iniziata, senza conteggi', () {
       expect(
           [

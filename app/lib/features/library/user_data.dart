@@ -124,8 +124,16 @@ class UserDataOverrides extends Notifier<Map<String, UserItemData>> {
 
   Future<void> togglePlayed(JellyfinItem item) => _toggle(
         item,
-        (data) => data.copyWith(played: !data.played),
+        (data) => data.played ? data.copyWith(played: false) : watchedData(data),
         (api, userId, next) => api.setPlayed(userId, item.id, played: next.played),
+      );
+
+  /// Stima locale di "visto", come lo salva Jellyfin: senza punto di ripresa
+  /// (se no, con "Riprendi" anche per i titoli visti, tornerebbe "Riprendi").
+  static UserItemData watchedData(UserItemData data) => UserItemData(
+        played: true,
+        isFavorite: data.isFavorite,
+        unplayedItemCount: data.unplayedItemCount,
       );
 
   /// Punto di ripresa di [item] a [ticks] (0: fuori da "Continua a
