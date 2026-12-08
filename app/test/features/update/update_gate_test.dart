@@ -239,6 +239,40 @@ void main() {
     expect(controller.retries, 1);
   });
 
+  testWidgets('manuale (AppImage non scrivibile): la barra apre la pagina '
+      'della release', (tester) async {
+    await pumpGate(tester, UpdateState(release: testRelease(), manual: true));
+    expect(find.text('Aggiornamento disponibile: WonderFlix 0.2.0'),
+        findsOneWidget);
+    expect(find.text('Riavvia ora'), findsNothing);
+    await tester.tap(find.text('Apri la pagina della release'));
+    await tester.pump();
+    expect(controller.pageOpens, 1);
+    expect(controller.installs, 0);
+  });
+
+  testWidgets('manuale e obbligatorio: la schermata apre la pagina della '
+      'release', (tester) async {
+    await pumpGate(
+        tester,
+        UpdateState(
+            release: testRelease(minVersion: '0.2.0'),
+            mandatory: true,
+            manual: true));
+    expect(find.text('Aggiornamento necessario'), findsOneWidget);
+    expect(find.text('Aggiorna ora'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.textContaining('dalla pagina della release'), findsOneWidget);
+    // Già a fuoco: Invio la apre.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(controller.pageOpens, 1);
+    await tester.tap(find.text('Apri la pagina della release'));
+    await tester.pump();
+    expect(controller.pageOpens, 2);
+    expect(controller.installs, 0);
+  });
+
   testWidgets('obbligatorio durante la riproduzione: arriva alla fine del video',
       (tester) async {
     final container = await pumpGate(tester, const UpdateState());

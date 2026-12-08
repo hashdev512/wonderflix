@@ -16,11 +16,15 @@ class MandatoryUpdateScreen extends StatelessWidget {
     required this.update,
     required this.onInstall,
     required this.onRetry,
+    required this.onOpenReleasePage,
   });
 
   final UpdateState update;
   final VoidCallback onInstall;
   final VoidCallback onRetry;
+
+  /// Caso [UpdateState.manual]: niente download, si aggiorna dal browser.
+  final VoidCallback onOpenReleasePage;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +58,9 @@ class MandatoryUpdateScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 24),
-                if (update.failed)
+                if (update.manual)
+                  Text(l.updateManualHint, style: muted)
+                else if (update.failed)
                   Text(l.updateDownloadFailed,
                       style: const TextStyle(color: WfColors.error))
                 else if (!update.ready) ...[
@@ -69,7 +75,14 @@ class MandatoryUpdateScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 // Chiavi diverse: il pulsante si ricrea quando diventa
                 // attivo e l'autofocus scatta di nuovo (Invio lo preme).
-                if (update.failed)
+                if (update.manual)
+                  WfButton.primary(
+                      key: const ValueKey('release-page'),
+                      label: l.updateOpenReleasePage,
+                      icon: LucideIcons.externalLink,
+                      autofocus: true,
+                      onPressed: onOpenReleasePage)
+                else if (update.failed)
                   WfButton.primary(
                       key: const ValueKey('retry'),
                       label: l.retry,

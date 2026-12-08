@@ -10,9 +10,11 @@ Map<String, dynamic> releaseJson({
   bool draft = false,
   bool prerelease = false,
   List<String>? assets,
+  bool htmlUrl = true,
 }) =>
     {
       'tag_name': tag,
+      if (htmlUrl) 'html_url': 'https://github.com/o/r/releases/tag/$tag',
       'body': body,
       'draft': draft,
       'prerelease': prerelease,
@@ -29,9 +31,14 @@ Map<String, dynamic> releaseJson({
       ],
     };
 
+/// Su Windows, salvo [target] diverso.
+ReleaseInfo? parse(Map<String, dynamic> json,
+        {UpdateTarget target = UpdateTarget.windows}) =>
+    parseRelease(json, target: target);
+
 void main() {
   test('parseRelease: versione, note, installer e checksum', () {
-    final release = parseRelease(releaseJson())!;
+    final release = parse(releaseJson())!;
     expect(release.version, Version(0, 2, 0));
     expect(release.notes, '## Novità\n- Più veloce');
     expect(release.minVersion, isNull);
@@ -42,21 +49,21 @@ void main() {
   });
 
   test('parseRelease: tag senza "v"', () {
-    expect(parseRelease(releaseJson(tag: '0.2.0'))!.version, Version(0, 2, 0));
+    expect(parse(releaseJson(tag: '0.2.0'))!.version, Version(0, 2, 0));
   });
 
   test('parseRelease: bozze, pre-release e tag non validi vengono ignorati', () {
-    expect(parseRelease(releaseJson(draft: true)), isNull);
-    expect(parseRelease(releaseJson(prerelease: true)), isNull);
-    expect(parseRelease(releaseJson(tag: 'v0.2.0-beta.1')), isNull);
-    expect(parseRelease(releaseJson(tag: 'nightly')), isNull);
+    expect(parse(releaseJson(draft: true)), isNull);
+    expect(parse(releaseJson(prerelease: true)), isNull);
+    expect(parse(releaseJson(tag: 'v0.2.0-beta.1')), isNull);
+    expect(parse(releaseJson(tag: 'nightly')), isNull);
   });
 
   test('parseRelease: senza installer o checksum non c\'è aggiornamento', () {
-    expect(parseRelease(releaseJson(assets: ['WonderFlix-Setup-0.2.0.exe'])),
+    expect(parse(releaseJson(assets: ['WonderFlix-Setup-0.2.0.exe'])),
         isNull);
     expect(
-        parseRelease(releaseJson(assets: ['WonderFlix-Setup-0.2.0.exe.sha256'])),
+        parse(releaseJson(assets: ['WonderFlix-Setup-0.2.0.exe.sha256'])),
         isNull);
   });
 
@@ -67,27 +74,68 @@ void main() {
       'WonderFlix-TV-0.2.0.apk',
       'WonderFlix-TV-0.2.0.apk.sha256',
     ]);
-    final tv = parseRelease(both, tv: true)!;
+    final tv = parse(both, target: UpdateTarget.tv)!;
     expect(tv.installerName, 'WonderFlix-TV-0.2.0.apk');
     expect(tv.installerUrl.path, endsWith('WonderFlix-TV-0.2.0.apk'));
     expect(tv.checksumUrl.path, endsWith('WonderFlix-TV-0.2.0.apk.sha256'));
-    expect(parseRelease(both)!.installerName, 'WonderFlix-Setup-0.2.0.exe');
+    expect(parse(both)!.installerName, 'WonderFlix-Setup-0.2.0.exe');
   });
 
   test('parseRelease sulla TV: release senza APK, nessun aggiornamento', () {
-    expect(parseRelease(releaseJson(), tv: true), isNull);
+    expect(parse(releaseJson(), target: UpdateTarget.tv), isNull);
     expect(
-        parseRelease(
+        parse(
             releaseJson(assets: [
               'WonderFlix-TV-0.2.0.apk',
             ]),
-            tv: true),
+            target: UpdateTarget.tv),
         isNull);
+  });
+
+  test('parseRelease su Linux: l\'AppImage al posto dell\'installer', () {
+    final all = releaseJson(assets: [
+      'WonderFlix-Setup-0.2.0.exe',
+      'WonderFlix-Setup-0.2.0.exe.sha256',
+      'WonderFlix-TV-0.2.0.apk',
+      'WonderFlix-TV-0.2.0.apk.sha256',
+      'WonderFlix-0.2.0-x86_64.AppImage',
+      'WonderFlix-0.2.0-x86_64.AppImage.sha256',
+    ]);
+    final linux = parse(all, target: UpdateTarget.linux)!;
+    expect(linux.installerName, 'WonderFlix-0.2.0-x86_64.AppImage');
+    expect(linux.installerUrl.path, endsWith('WonderFlix-0.2.0-x86_64.AppImage'));
+    expect(linux.checksumUrl.path,
+        endsWith('WonderFlix-0.2.0-x86_64.AppImage.sha256'));
+    expect(parse(all, target: UpdateTarget.windows)!.installerName,
+        'WonderFlix-Setup-0.2.0.exe');
+    expect(parse(all, target: UpdateTarget.tv)!.installerName,
+        'WonderFlix-TV-0.2.0.apk');
+  });
+
+  test('parseRelease su Linux: release con solo .exe e .apk, nessun aggiornamento',
+      () {
+    final noAppImage = releaseJson(assets: [
+      'WonderFlix-Setup-0.2.0.exe',
+      'WonderFlix-Setup-0.2.0.exe.sha256',
+      'WonderFlix-TV-0.2.0.apk',
+      'WonderFlix-TV-0.2.0.apk.sha256',
+    ]);
+    expect(parse(noAppImage, target: UpdateTarget.linux), isNull);
+    expect(
+        parse(releaseJson(assets: ['WonderFlix-0.2.0-x86_64.AppImage']),
+            target: UpdateTarget.linux),
+        isNull);
+  });
+
+  test('parseRelease: la pagina della release viene da html_url', () {
+    expect(parse(releaseJson())!.releasePageUrl.toString(),
+        'https://github.com/o/r/releases/tag/v0.2.0');
+    expect(parse(releaseJson(htmlUrl: false))!.releasePageUrl, isNull);
   });
 
   test('marcatore min-version: letto e tolto dalle note', () {
     const body = 'Correzione importante.\n\n<!-- wonderflix:min-version=0.2.0 -->';
-    final release = parseRelease(releaseJson(body: body))!;
+    final release = parse(releaseJson(body: body))!;
     expect(release.minVersion, Version(0, 2, 0));
     expect(release.notes, 'Correzione importante.');
     expect(minVersionFrom('<!--wonderflix:min-version=1.0.0-->'), Version(1, 0, 0));

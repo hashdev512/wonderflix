@@ -79,10 +79,11 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     final release = update.release;
 
     // Sulla TV niente banner: l'aggiornamento arriva col piano di
-    // distribuzione.
+    // distribuzione. Nel caso manuale (AppImage non scrivibile) non c'è
+    // download: la barra compare subito.
     final showBanner = !FormFactor.of(context).tv &&
         release != null &&
-        update.ready &&
+        (update.ready || update.manual) &&
         !update.mandatory &&
         !playing &&
         _postponed != release.version;
@@ -93,6 +94,9 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
             release: release,
             onRestart: () => unawaited(controller.install()),
             onLater: () => setState(() => _postponed = release.version),
+            onOpenReleasePage: update.manual
+                ? () => unawaited(controller.openReleasePage())
+                : null,
           )
         : const SizedBox.shrink();
     final screen = blocked
@@ -101,6 +105,7 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
             update: update,
             onInstall: () => unawaited(controller.install()),
             onRetry: controller.retry,
+            onOpenReleasePage: () => unawaited(controller.openReleasePage()),
           )
         : const SizedBox.shrink(key: ValueKey('no-update'));
 

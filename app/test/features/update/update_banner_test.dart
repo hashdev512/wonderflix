@@ -58,4 +58,26 @@ void main() {
     expect(find.text('Più tardi'), findsOneWidget);
     expect(find.text('Riavvia ora'), findsOneWidget);
   });
+
+  testWidgets('manuale: "Apri la pagina della release" al posto di "Riavvia '
+      'ora", anche su due righe', (t) async {
+    var opens = 0;
+    await pumpApp(
+        t,
+        Scaffold(
+            body: Align(
+                alignment: Alignment.bottomCenter,
+                child: UpdateBanner(
+                    release: testRelease(),
+                    onRestart: () {},
+                    onLater: () {},
+                    onOpenReleasePage: () => opens++))),
+        surfaceSize: const Size(360, 800));
+    expect(find.text('Riavvia ora'), findsNothing);
+    expect(find.text('Aggiornamento disponibile: WonderFlix 0.2.0'),
+        findsOneWidget);
+    await t.tap(find.text('Apri la pagina della release'));
+    expect(opens, 1);
+    expect(t.takeException(), isNull);
+  });
 }

@@ -18,13 +18,17 @@ ReleaseInfo testRelease({
       installerName: 'WonderFlix-Setup-$version.exe',
       installerUrl: Uri.parse('https://x/WonderFlix-Setup-$version.exe'),
       checksumUrl: Uri.parse('https://x/WonderFlix-Setup-$version.exe.sha256'),
+      releasePageUrl:
+          Uri.parse('https://github.com/owner/repo/releases/tag/v$version'),
     );
 
-/// Il JSON di `releases/latest` per [version]; con [apk] anche l'APK della TV.
+/// Il JSON di `releases/latest` per [version]; con [apk] anche l'APK della
+/// TV, con [appImage] anche l'AppImage per Linux.
 Map<String, dynamic> latestJson(String version,
-        {String body = 'Note', bool apk = false}) =>
+        {String body = 'Note', bool apk = false, bool appImage = false}) =>
     {
       'tag_name': 'v$version',
+      'html_url': 'https://github.com/owner/repo/releases/tag/v$version',
       'body': body,
       'draft': false,
       'prerelease': false,
@@ -46,6 +50,18 @@ Map<String, dynamic> latestJson(String version,
           {
             'name': 'WonderFlix-TV-$version.apk.sha256',
             'browser_download_url': 'https://x/WonderFlix-TV-$version.apk.sha256',
+          },
+        ],
+        if (appImage) ...[
+          {
+            'name': 'WonderFlix-$version-x86_64.AppImage',
+            'browser_download_url':
+                'https://x/WonderFlix-$version-x86_64.AppImage',
+          },
+          {
+            'name': 'WonderFlix-$version-x86_64.AppImage.sha256',
+            'browser_download_url':
+                'https://x/WonderFlix-$version-x86_64.AppImage.sha256',
           },
         ],
       ],
@@ -102,6 +118,7 @@ class FakeUpdateController extends UpdateController {
   final UpdateState initial;
   int installs = 0;
   int retries = 0;
+  int pageOpens = 0;
 
   @override
   UpdateState build() => initial;
@@ -113,4 +130,7 @@ class FakeUpdateController extends UpdateController {
 
   @override
   void retry() => retries++;
+
+  @override
+  Future<void> openReleasePage() async => pageOpens++;
 }

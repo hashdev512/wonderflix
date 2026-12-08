@@ -6,9 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:pub_semver/pub_semver.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../core/platform/host_platform.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/platform/tv_provider.dart';
+import 'appimage_installer.dart';
 import 'github_releases_api.dart';
 import 'release_info.dart';
 
@@ -23,6 +27,7 @@ class UpdateState {
     this.installer,
     this.failed = false,
     this.installPermissionNeeded = false,
+    this.manual = false,
   });
 
   /// Versione più nuova trovata; `null` = nessun aggiornamento.
@@ -44,6 +49,10 @@ class UpdateState {
   /// le impostazioni si sono aperte, poi si preme di nuovo "Aggiorna".
   final bool installPermissionNeeded;
 
+  /// Su Linux: la cartella dell'AppImage non è scrivibile (es. `/opt`), quindi
+  /// niente download; si aggiorna dalla pagina della release.
+  final bool manual;
+
   bool get ready => installer != null;
 }
 
@@ -57,21 +66,76 @@ final githubReleasesApiProvider = Provider<GitHubReleasesApi>((ref) {
   return api;
 });
 
-/// Solo nelle build release: in sviluppo l'app proporrebbe di installare
-/// sopra se stessa. Per provarlo: `--dart-define=wfForceUpdateCheck=true`.
-final updateChecksEnabledProvider = Provider<bool>((ref) =>
+/// Cosa si aggiorna: dal sistema dell'app. La TV si riconosce da
+/// [androidTvProvider], come nel resto del controller.
+final updateTargetProvider = Provider<UpdateTarget>((ref) {
+  if (ref.watch(androidTvProvider)) return UpdateTarget.tv;
+  return switch (ref.watch(hostPlatformProvider)) {
+    HostPlatform.linux => UpdateTarget.linux,
+    HostPlatform.androidTv => UpdateTarget.tv,
+    HostPlatform.windows || HostPlatform.web => UpdateTarget.windows,
+  };
+});
+
+/// Il percorso dell'AppImage, che il suo runtime mette in `APPIMAGE`.
+/// Assente o vuoto: l'app non gira da un'AppImage.
+String? appImagePathFrom(Map<String, String> env) {
+  final path = env['APPIMAGE'];
+  return path == null || path.isEmpty ? null : path;
+}
+
+/// Solo su Linux; altrove `null`.
+final appImagePathProvider = Provider<String?>((ref) =>
+    ref.watch(hostPlatformProvider) == HostPlatform.linux
+        ? appImagePathFrom(environment())
+        : null);
+
+/// Build release, o una di sviluppo con
+/// `--dart-define=wfForceUpdateCheck=true` per provare gli aggiornamenti.
+final updateChecksRequestedProvider = Provider<bool>((ref) =>
     kReleaseMode || const bool.fromEnvironment('wfForceUpdateCheck'));
 
-/// `%TEMP%\WonderFlix`; su Android `code_cache/WonderFlix` (`systemTemp` è
-/// `getCodeCacheDir()`: lo condivide il FileProvider, `res/xml/update_paths.xml`).
+/// Solo nelle build release: in sviluppo l'app proporrebbe di installare
+/// sopra se stessa. Su Linux solo dentro un'AppImage, anche con
+/// `wfForceUpdateCheck`: senza `APPIMAGE` (`flutter run`, build estratta) non
+/// c'è un file da sostituire (spec §7.2).
+final updateChecksEnabledProvider = Provider<bool>((ref) {
+  if (!ref.watch(updateChecksRequestedProvider)) return false;
+  return ref.watch(updateTargetProvider) != UpdateTarget.linux ||
+      ref.watch(appImagePathProvider) != null;
+});
+
+/// Apre un indirizzo nel browser.
+final openUrlProvider = Provider<Future<bool> Function(Uri url)>(
+    (ref) => (url) => launchUrl(url, mode: LaunchMode.externalApplication));
+
+/// `%TEMP%\WonderFlix`, su Linux `/tmp/WonderFlix`; su Android
+/// `code_cache/WonderFlix` (`systemTemp` è `getCodeCacheDir()`: lo condivide il
+/// FileProvider, `res/xml/update_paths.xml`).
 final updateDownloadDirectoryProvider = Provider<Directory>((ref) => Directory(
     '${Directory.systemTemp.path}${Platform.pathSeparator}WonderFlix'));
 
 /// Windows: avvia l'installer in silenzio e chiude l'app. L'installer aspetta
 /// che l'app sia chiusa (mutex) e la riapre al termine. TV: passa l'APK
 /// all'installer di Android (`MainActivity.installApk`); l'app resta aperta.
+/// Linux: sostituisce l'AppImage, avvia la nuova e chiude l'app (spec §7.2).
 final installUpdateProvider =
     Provider<Future<InstallOutcome> Function(File installer)>((ref) {
+  if (ref.watch(updateTargetProvider) == UpdateTarget.linux) {
+    final appImage = ref.watch(appImagePathProvider);
+    return (installer) async {
+      if (appImage == null) throw StateError('APPIMAGE non impostato');
+      _log.info('sostituzione dell\'AppImage e riavvio');
+      await replaceAppImage(
+        downloaded: installer,
+        appImagePath: appImage,
+        pid: pid,
+        start: (executable, arguments) => Process.start(executable, arguments,
+            mode: ProcessStartMode.detached),
+      );
+      exit(0);
+    };
+  }
   if (ref.watch(androidTvProvider)) {
     return (installer) async {
       _log.info('avvio dell\'installer di Android');
@@ -122,13 +186,17 @@ class UpdateController extends Notifier<UpdateState> {
     try {
       final current = Version.parse(ref.read(clientInfoProvider).version);
       _deleteInstalledInstallers(current);
+      final target = ref.read(updateTargetProvider);
+      // Su Linux si sostituisce il file dell'AppImage: se la sua cartella non
+      // è scrivibile si aggiorna a mano. Si ricontrolla a ogni giro.
+      final manual = target == UpdateTarget.linux && !_canReplaceAppImage();
       final repo = ref.read(appConfigProvider).githubRepo;
       if (!_repoPattern.hasMatch(repo)) return;
       final api = ref.read(githubReleasesApiProvider);
       final json = await api.latestRelease(repo);
       final release = json == null
           ? null
-          : parseRelease(json, tv: ref.read(androidTvProvider));
+          : parseRelease(json, target: target);
       // Nessun aggiornamento: si azzera lo stato (anche quello di "Riprova").
       if (release == null) {
         _log.info('nessuna release utilizzabile su $repo');
@@ -141,6 +209,12 @@ class UpdateController extends Notifier<UpdateState> {
       }
       final minVersion = release.minVersion;
       mandatory = minVersion != null && current < minVersion;
+      if (manual) {
+        _log.info('cartella dell\'AppImage non scrivibile: '
+            '${release.version} dalla pagina della release');
+        _set(UpdateState(release: release, mandatory: mandatory, manual: true));
+        return;
+      }
       // Installer di questa versione già pronto e ancora su disco: aggiorna
       // solo `mandatory` (può cambiare) senza riscaricare.
       final ready = state.installer;
@@ -162,8 +236,9 @@ class UpdateController extends Notifier<UpdateState> {
           '${mandatory ? ' (obbligatorio)' : ''}');
     } on Object catch (error) {
       _log.warning('aggiornamento non riuscito: $error');
-      // Errore prima di un nuovo download: l'installer pronto resta valido.
-      if (state.ready) return;
+      // Errore prima di un nuovo download: l'installer pronto resta valido,
+      // e la pagina della release si apre anche senza download.
+      if (state.ready || state.manual) return;
       // Un errore temporaneo non sblocca un aggiornamento già obbligatorio.
       final release = state.release;
       final keep = (mandatory || state.mandatory) && release != null;
@@ -181,6 +256,22 @@ class UpdateController extends Notifier<UpdateState> {
     if (release == null) return;
     _set(UpdateState(release: release, mandatory: state.mandatory, progress: 0));
     unawaited(check());
+  }
+
+  /// Caso [UpdateState.manual]: la pagina della release nel browser.
+  Future<void> openReleasePage() async {
+    final release = state.release;
+    if (release == null) return;
+    final repo = ref.read(appConfigProvider).githubRepo;
+    final url = release.releasePageUrl ??
+        Uri.https('github.com', '/$repo/releases/latest');
+    try {
+      if (!await ref.read(openUrlProvider)(url)) {
+        _log.warning('pagina della release non aperta');
+      }
+    } on Object catch (error) {
+      _log.warning('pagina della release non aperta (${error.runtimeType})');
+    }
   }
 
   Future<void> install() async {
@@ -240,12 +331,33 @@ class UpdateController extends Notifier<UpdateState> {
     return partial.rename(target.path);
   }
 
-  static final _installerFile =
-      RegExp(r'^WonderFlix-(?:Setup-(.+)\.exe|TV-(.+)\.apk)(\.part)?$');
+  static final _installerFile = RegExp(
+      r'^WonderFlix-(?:Setup-(.+)\.exe|TV-(.+)\.apk|(.+)-x86_64\.AppImage)'
+      r'(\.part)?$');
+
+  bool _canReplaceAppImage() {
+    final appImage = ref.read(appImagePathProvider);
+    return appImage != null && canCreateFilesIn(File(appImage).parent, pid: pid);
+  }
+
+  /// [file] è l'AppImage in uso. Le pulizie toccano solo la cartella dei
+  /// download, ma se l'utente l'ha avviata proprio da lì non va cancellata.
+  bool _isRunningAppImage(File file) {
+    final appImage = ref.read(appImagePathProvider);
+    if (appImage == null) return false;
+    if (file.path == appImage) return true;
+    try {
+      return FileSystemEntity.identicalSync(file.path, appImage);
+    } on FileSystemException {
+      return false;
+    }
+  }
 
   /// Installer (anche parziali) di versioni già installate o precedenti:
   /// l'aggiornamento è riuscito, non servono più. Sincrona: la cartella
-  /// contiene al massimo pochi file.
+  /// contiene al massimo pochi file. Solo la cartella dei download, mai
+  /// quella dell'AppImage: lì c'è il file in uso, col nome di una versione
+  /// più vecchia.
   void _deleteInstalledInstallers(Version current) {
     final directory = ref.read(updateDownloadDirectoryProvider);
     try {
@@ -257,11 +369,11 @@ class UpdateController extends Notifier<UpdateState> {
         if (match == null) continue;
         final Version version;
         try {
-          version = Version.parse(match[1] ?? match[2]!);
+          version = Version.parse(match[1] ?? match[2] ?? match[3]!);
         } on FormatException {
           continue;
         }
-        if (version > current) continue;
+        if (version > current || _isRunningAppImage(entity)) continue;
         try {
           entity.deleteSync();
         } on FileSystemException {
@@ -273,14 +385,17 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  /// Installer di versioni precedenti rimasti in `%TEMP%\WonderFlix`.
+  /// Installer di versioni precedenti rimasti in `%TEMP%\WonderFlix` (su
+  /// Linux `/tmp/WonderFlix`).
   Future<void> _deleteOtherInstallers(Directory directory, File keep) async {
     await for (final entity in directory.list()) {
       final name = entity.uri.pathSegments.last;
       if (entity is File &&
           (name.startsWith('WonderFlix-Setup-') ||
-              name.startsWith('WonderFlix-TV-')) &&
-          entity.path != keep.path) {
+              name.startsWith('WonderFlix-TV-') ||
+              _installerFile.firstMatch(name)?[3] != null) &&
+          entity.path != keep.path &&
+          !_isRunningAppImage(entity)) {
         try {
           await entity.delete();
         } on FileSystemException {

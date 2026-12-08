@@ -7,7 +7,9 @@ import 'package:logging/logging.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/core/jellyfin/client_info.dart';
+import 'package:wonderflix/core/platform/host_platform.dart';
 import 'package:wonderflix/core/platform/tv_provider.dart';
+import 'package:wonderflix/features/update/release_info.dart';
 import 'package:wonderflix/features/update/update_controller.dart';
 
 import '../../support/pump_app.dart';
@@ -19,22 +21,32 @@ void main() {
   late List<File> installed;
   // Esiti del lanciatore finto, in ordine; finiti, `started`.
   late List<InstallOutcome> outcomes;
+  late List<Uri> opened;
 
   setUp(() {
     api = FakeGitHubReleasesApi();
     downloads = Directory.systemTemp.createTempSync('wf_update_');
     installed = [];
     outcomes = [];
+    opened = [];
   });
 
   tearDown(() {
     if (downloads.existsSync()) downloads.deleteSync(recursive: true);
   });
 
+  // Fuori dai test Linux, Windows: il sistema su cui girano i test non conta.
   ProviderContainer container(
-          {String version = '0.1.0', bool enabled = true, bool tv = false}) =>
+          {String version = '0.1.0',
+          bool enabled = true,
+          bool tv = false,
+          HostPlatform platform = HostPlatform.windows,
+          String? appImage}) =>
       ProviderContainer.test(overrides: [
         androidTvProvider.overrideWithValue(tv),
+        hostPlatformProvider
+            .overrideWithValue(tv ? HostPlatform.androidTv : platform),
+        appImagePathProvider.overrideWithValue(appImage),
         appConfigProvider.overrideWithValue(testAppConfig),
         clientInfoProvider.overrideWithValue(ClientInfo(
             client: 'WonderFlix', device: 'PC', deviceId: 'd', version: version)),
@@ -44,6 +56,10 @@ void main() {
         installUpdateProvider.overrideWithValue((file) async {
           installed.add(file);
           return outcomes.isEmpty ? InstallOutcome.started : outcomes.removeAt(0);
+        }),
+        openUrlProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
         }),
       ]);
 
@@ -352,6 +368,7 @@ void main() {
         body: '<!-- wonderflix:min-version=0.2.0 -->');
     var launches = 0;
     final c = ProviderContainer.test(overrides: [
+      hostPlatformProvider.overrideWithValue(HostPlatform.windows),
       appConfigProvider.overrideWithValue(testAppConfig),
       clientInfoProvider.overrideWithValue(const ClientInfo(
           client: 'WonderFlix', device: 'PC', deviceId: 'd', version: '0.1.0')),
@@ -416,5 +433,205 @@ void main() {
       async.elapse(const Duration(hours: 6));
       expect(api.latestCalls, 2);
     });
+  });
+
+  group('Linux (AppImage)', () {
+    final sep = Platform.pathSeparator;
+    late Directory appDir;
+    late String appImage;
+    String inDownloads(String name) => '${downloads.path}$sep$name';
+
+    setUp(() {
+      appDir = Directory.systemTemp.createTempSync('wf_appimage_');
+      // Il file in uso ha il nome della versione con cui è stato scaricato
+      // la prima volta: dopo un aggiornamento resta quello.
+      appImage = '${appDir.path}${sep}WonderFlix-0.1.0-x86_64.AppImage';
+      File(appImage).writeAsBytesSync(const [7, 7, 7]);
+    });
+
+    tearDown(() {
+      if (appDir.existsSync()) appDir.deleteSync(recursive: true);
+    });
+
+    ProviderContainer linux({String version = '0.1.0', String? path}) =>
+        container(
+            version: version,
+            platform: HostPlatform.linux,
+            appImage: path ?? appImage);
+
+    List<String> names(Directory directory) =>
+        [for (final e in directory.listSync()) e.uri.pathSegments.last]..sort();
+
+    test('scarica e verifica l\'AppImage nella cartella temporanea', () async {
+      api.latest = latestJson('0.2.0', apk: true, appImage: true);
+      final state = await checked(linux());
+      expect(state.ready, isTrue);
+      expect(state.manual, isFalse);
+      expect(state.installer!.path,
+          inDownloads('WonderFlix-0.2.0-x86_64.AppImage'));
+      // Il controllo di scrivibilità non lascia file accanto all'AppImage.
+      expect(names(appDir), ['WonderFlix-0.1.0-x86_64.AppImage']);
+    });
+
+    test('release senza AppImage (fino alla 0.42.x): nessun aggiornamento',
+        () async {
+      api.latest = latestJson('0.2.0',
+          apk: true, body: '<!-- wonderflix:min-version=0.2.0 -->');
+      final state = await checked(linux());
+      expect(state.release, isNull);
+      expect(state.mandatory, isFalse);
+      expect(api.downloads, 0);
+    });
+
+    test('cartella dell\'AppImage non scrivibile: manuale, nessun download',
+        () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      // Una cartella in cui non si può creare un file, su ogni sistema.
+      final state = await checked(
+          linux(path: '${appDir.path}${sep}manca${sep}WonderFlix.AppImage'));
+      expect(state.release!.version, Version(0, 2, 0));
+      expect(state.manual, isTrue);
+      expect(state.ready, isFalse);
+      expect(state.progress, isNull);
+      expect(state.failed, isFalse);
+      expect(api.downloads, 0);
+      expect(downloads.listSync(), isEmpty);
+    });
+
+    test('non scrivibile e obbligatorio: manuale e bloccante', () async {
+      api.latest = latestJson('0.2.0',
+          appImage: true, body: '<!-- wonderflix:min-version=0.2.0 -->');
+      final state = await checked(
+          linux(path: '${appDir.path}${sep}manca${sep}WonderFlix.AppImage'));
+      expect(state.manual, isTrue);
+      expect(state.mandatory, isTrue);
+      expect(api.downloads, 0);
+    });
+
+    test('la scrivibilità si ricontrolla a ogni controllo', () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      final later = Directory('${appDir.path}${sep}dopo');
+      final c = linux(path: '${later.path}${sep}WonderFlix.AppImage');
+      expect((await checked(c)).manual, isTrue);
+
+      later.createSync();
+      await c.read(updateControllerProvider.notifier).check();
+      final state = c.read(updateControllerProvider);
+      expect(state.manual, isFalse);
+      expect(state.ready, isTrue);
+      expect(api.downloads, 1);
+      expect(later.listSync(), isEmpty);
+    });
+
+    test('pronto, poi cartella non più scrivibile: manuale', () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      final later = Directory('${appDir.path}${sep}dopo')..createSync();
+      final c = linux(path: '${later.path}${sep}WonderFlix.AppImage');
+      expect((await checked(c)).ready, isTrue);
+
+      later.deleteSync();
+      await c.read(updateControllerProvider.notifier).check();
+      final state = c.read(updateControllerProvider);
+      expect(state.manual, isTrue);
+      expect(state.ready, isFalse);
+    });
+
+    test('la pulizia tocca solo la cartella temporanea, mai quella '
+        'dell\'AppImage', () async {
+      // Versione in uso 0.2.0, ma il file si chiama ancora 0.1.0.
+      final olderInAppDir =
+          File('${appDir.path}${sep}WonderFlix-0.0.9-x86_64.AppImage')
+            ..writeAsBytesSync(const [8]);
+      final installedVersion =
+          File(inDownloads('WonderFlix-0.2.0-x86_64.AppImage'))
+            ..writeAsBytesSync(const [0]);
+      final olderPart =
+          File(inDownloads('WonderFlix-0.1.0-x86_64.AppImage.part'))
+            ..writeAsBytesSync(const [0]);
+      final newer = File(inDownloads('WonderFlix-0.3.0-x86_64.AppImage'))
+        ..writeAsBytesSync(const [0]);
+
+      api.latest = null;
+      final c = linux(version: '0.2.0');
+      await checked(c);
+      expect(installedVersion.existsSync(), isFalse);
+      expect(olderPart.existsSync(), isFalse);
+      expect(newer.existsSync(), isTrue);
+
+      // Il download di una nuova versione toglie anche la 0.3.0.
+      api.latest = latestJson('0.4.0', appImage: true);
+      await c.read(updateControllerProvider.notifier).check();
+      expect(c.read(updateControllerProvider).ready, isTrue);
+      expect(newer.existsSync(), isFalse);
+
+      expect(File(appImage).readAsBytesSync(), [7, 7, 7]);
+      expect(olderInAppDir.existsSync(), isTrue);
+      expect(names(appDir), [
+        'WonderFlix-0.0.9-x86_64.AppImage',
+        'WonderFlix-0.1.0-x86_64.AppImage',
+      ]);
+    });
+
+    test('AppImage avviata dalla cartella temporanea: la pulizia la salta',
+        () async {
+      final inUse = File(inDownloads('WonderFlix-0.1.0-x86_64.AppImage'))
+        ..writeAsBytesSync(const [7]);
+      api.latest = null;
+      final c = linux(version: '0.2.0', path: inUse.path);
+      await checked(c);
+      expect(inUse.existsSync(), isTrue);
+
+      api.latest = latestJson('0.3.0', appImage: true);
+      await c.read(updateControllerProvider.notifier).check();
+      expect(c.read(updateControllerProvider).ready, isTrue);
+      expect(inUse.readAsBytesSync(), [7]);
+    });
+
+    test('"Apri la pagina della release" apre html_url', () async {
+      api.latest = latestJson('0.2.0', appImage: true);
+      final c = linux(path: '${appDir.path}${sep}manca${sep}WonderFlix.AppImage');
+      await checked(c);
+      await c.read(updateControllerProvider.notifier).openReleasePage();
+      expect(opened.single.toString(),
+          'https://github.com/owner/repo/releases/tag/v0.2.0');
+    });
+  });
+
+  test('bersaglio dell\'aggiornamento dal sistema', () {
+    UpdateTarget target(HostPlatform platform, {bool tv = false}) =>
+        ProviderContainer.test(overrides: [
+          hostPlatformProvider.overrideWithValue(platform),
+          androidTvProvider.overrideWithValue(tv),
+        ]).read(updateTargetProvider);
+    expect(target(HostPlatform.windows), UpdateTarget.windows);
+    expect(target(HostPlatform.linux), UpdateTarget.linux);
+    expect(target(HostPlatform.androidTv, tv: true), UpdateTarget.tv);
+  });
+
+  test('APPIMAGE: assente o vuota vale null', () {
+    expect(appImagePathFrom(const {}), isNull);
+    expect(appImagePathFrom(const {'APPIMAGE': ''}), isNull);
+    expect(appImagePathFrom(const {'APPIMAGE': '/home/u/WonderFlix.AppImage'}),
+        '/home/u/WonderFlix.AppImage');
+  });
+
+  test('controlli: su Linux senza APPIMAGE mai, anche in release', () {
+    bool enabled(HostPlatform platform,
+            {String? appImage, bool release = true}) =>
+        ProviderContainer.test(overrides: [
+          hostPlatformProvider.overrideWithValue(platform),
+          androidTvProvider.overrideWithValue(false),
+          appImagePathProvider.overrideWithValue(appImage),
+          updateChecksRequestedProvider.overrideWithValue(release),
+        ]).read(updateChecksEnabledProvider);
+    expect(enabled(HostPlatform.linux), isFalse);
+    expect(enabled(HostPlatform.linux, appImage: '/a/WonderFlix.AppImage'),
+        isTrue);
+    expect(
+        enabled(HostPlatform.linux,
+            appImage: '/a/WonderFlix.AppImage', release: false),
+        isFalse);
+    expect(enabled(HostPlatform.windows), isTrue);
+    expect(enabled(HostPlatform.windows, release: false), isFalse);
   });
 }

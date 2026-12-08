@@ -14,11 +14,16 @@ class UpdateBanner extends StatefulWidget {
     required this.release,
     required this.onRestart,
     required this.onLater,
+    this.onOpenReleasePage,
   });
 
   final ReleaseInfo release;
   final VoidCallback onRestart;
   final VoidCallback onLater;
+
+  /// Se c'è, l'AppImage non si può sostituire (`UpdateState.manual`): al posto
+  /// di "Riavvia ora" si apre la pagina della release.
+  final VoidCallback? onOpenReleasePage;
 
   @override
   State<UpdateBanner> createState() => _UpdateBannerState();
@@ -31,6 +36,8 @@ class _UpdateBannerState extends State<UpdateBanner> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final notes = widget.release.notes;
+    final openPage = widget.onOpenReleasePage;
+    final version = widget.release.version.toString();
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 760),
       child: Material(
@@ -54,13 +61,17 @@ class _UpdateBannerState extends State<UpdateBanner> {
                   const SizedBox(height: 12),
                 ],
                 // Sotto 640 il titolo ha una riga per sé, i pulsanti un'altra.
+                // "Apri la pagina della release" non sta in una riga nemmeno
+                // a 760: lì sempre due righe.
                 LayoutBuilder(builder: (context, box) {
                   final title = [
                     const Icon(LucideIcons.download, color: WfColors.gold),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        l.updateReadyTitle(widget.release.version.toString()),
+                        openPage == null
+                            ? l.updateReadyTitle(version)
+                            : l.updateAvailableTitle(version),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -73,13 +84,20 @@ class _UpdateBannerState extends State<UpdateBanner> {
                     TextButton(
                         onPressed: widget.onLater, child: Text(l.updateLater)),
                     const SizedBox(width: 8),
-                    WfButton.primary(
-                      label: l.updateRestartNow,
-                      icon: LucideIcons.rotateCw,
-                      onPressed: widget.onRestart,
-                    ),
+                    if (openPage == null)
+                      WfButton.primary(
+                        label: l.updateRestartNow,
+                        icon: LucideIcons.rotateCw,
+                        onPressed: widget.onRestart,
+                      )
+                    else
+                      WfButton.primary(
+                        label: l.updateOpenReleasePage,
+                        icon: LucideIcons.externalLink,
+                        onPressed: openPage,
+                      ),
                   ];
-                  if (box.maxWidth >= 640) {
+                  if (openPage == null && box.maxWidth >= 640) {
                     return Row(children: [
                       ...title,
                       if (notes.isNotEmpty) notesButton,
