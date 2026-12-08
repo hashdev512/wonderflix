@@ -19,17 +19,16 @@
 set -euo pipefail
 
 # --- Versioni fisse degli strumenti, con SHA-256 -----------------------------
-# linuxdeploy: l'ultima release taggata (1-alpha-20251107-1) contiene
-# patchelf 0.15, che rovina le librerie con la sezione .relr.dyn (Arch e
-# derivate: dopo il cambio del RUNPATH danno "undefined symbol" o un crash di
-# ld.so all'avvio). patchelf 0.19.1 arriva solo con la build "continuous"
-# (commit 5633f494 e 07333c6e): si fissa quella, build 375 del 2026-12-01,
-# commit 07333c6, col suo SHA-256. Quando il progetto la rifà, lo SHA-256 non
-# torna e lo script si ferma: allora si controlla la nuova build e si
-# aggiornano SHA-256 e questo commento (o si passa a una release taggata più
-# nuova, se esce).
-LINUXDEPLOY_TAG="continuous"
-LINUXDEPLOY_SHA256="36afdc02a991409fc418c110ecc23b1d0e89b792b437551d64a165c585efb0a1"
+# linuxdeploy: l'ultima release taggata. Il patchelf che contiene (0.15)
+# rovina le librerie con la sezione .relr.dyn (Arch e derivate: dopo il cambio
+# del RUNPATH danno "undefined symbol" o un crash di ld.so all'avvio), quindi
+# gli si passa un patchelf più nuovo con la variabile PATCHELF. Niente build
+# "continuous": cambia senza preavviso e lo SHA-256 non tornerebbe più.
+LINUXDEPLOY_TAG="1-alpha-20251107-1"
+LINUXDEPLOY_SHA256="c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"
+# patchelf statico, dalle release di NixOS/patchelf.
+PATCHELF_TAG="0.19.3"
+PATCHELF_SHA256="38861b171079e440b25ac86483284f690d0ee7921dba98b0c8fe04a9b0a11667"
 # appimagetool di AppImage/appimagetool (non il vecchio AppImageKit).
 APPIMAGETOOL_TAG="1.9.1"
 APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
@@ -42,6 +41,7 @@ RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 LINUXDEPLOY_URL="https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_TAG}/linuxdeploy-x86_64.AppImage"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_TAG}/appimagetool-x86_64.AppImage"
 RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/${RUNTIME_TAG}/runtime-x86_64"
+PATCHELF_URL="https://github.com/NixOS/patchelf/releases/download/${PATCHELF_TAG}/patchelf-${PATCHELF_TAG}-x86_64.tar.gz"
 
 APP_ID="it.wonderflix.WonderFlix"
 
@@ -114,6 +114,15 @@ RUNTIME="$TOOLS/runtime-x86_64"
 fetch "$LINUXDEPLOY_URL" "$LINUXDEPLOY" "$LINUXDEPLOY_SHA256"
 fetch "$APPIMAGETOOL_URL" "$APPIMAGETOOL" "$APPIMAGETOOL_SHA256"
 fetch "$RUNTIME_URL" "$RUNTIME" "$RUNTIME_SHA256"
+PATCHELF_ARCHIVE="$TOOLS/patchelf-${PATCHELF_TAG}-x86_64.tar.gz"
+fetch "$PATCHELF_URL" "$PATCHELF_ARCHIVE" "$PATCHELF_SHA256"
+PATCHELF_DIR="$TOOLS/patchelf-${PATCHELF_TAG}"
+rm -rf "$PATCHELF_DIR"
+mkdir -p "$PATCHELF_DIR"
+tar -xzf "$PATCHELF_ARCHIVE" -C "$PATCHELF_DIR" ./bin/patchelf
+# linuxdeploy usa questo patchelf al posto del suo.
+export PATCHELF="$APP_ROOT/$PATCHELF_DIR/bin/patchelf"
+"$PATCHELF" --version
 
 # --- libmpv del sistema ------------------------------------------------------
 # Col nome del soname (libmpv.so.2): linuxdeploy copia il file con quel nome.
@@ -138,6 +147,14 @@ echo "libmpv: $LIBMPV"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
 cp -a "$BUNDLE/." "$APPDIR/usr/bin/"
+# Il plugin FFI jni (dipendenza di altri pacchetti, serve solo su Android) si
+# compila solo se CMake trova un JDK, come sui runner di GitHub, ed è legato a
+# libjvm.so: linuxdeploy copierebbe la JVM (~20 MB). Su Linux nessuno lo
+# carica (dlopen solo da Dart, solo su Android), quindi si toglie.
+if [[ -e "$APPDIR/usr/bin/lib/libdartjni.so" ]]; then
+  echo "tolgo libdartjni.so (plugin jni, solo Android)"
+  rm -f "$APPDIR/usr/bin/lib/libdartjni.so"
+fi
 
 # --- Librerie con linuxdeploy ------------------------------------------------
 # Escluse a mano, oltre alla lista di linuxdeploy (glibc, libGL/EGL, libgbm,
@@ -192,8 +209,8 @@ done
 # bundle o nel sistema, quindi durante linuxdeploy sta fuori dall'AppDir.
 #
 # NO_STRIP: le librerie dei pacchetti delle distribuzioni sono già senza
-# simboli di debug; lo strip le riscriverebbe per niente (e quello della
-# release taggata di linuxdeploy si fermava sulle librerie con .relr.dyn).
+# simboli di debug; lo strip le riscriverebbe per niente (e quello dentro
+# linuxdeploy si ferma sulle librerie con .relr.dyn).
 mv "$APPDIR/usr/bin/wonderflix" "$WORK/wonderflix.tmp"
 NO_STRIP=1 "$LINUXDEPLOY" --appimage-extract-and-run \
   --appdir="$APPDIR" \
