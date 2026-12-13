@@ -67,6 +67,14 @@ public sealed class DownloadServiceManualPriorityTests : IDisposable
         return gate.Task;
     }
 
+    private int Gates()
+    {
+        lock (_gatesLock)
+        {
+            return _gates.Count;
+        }
+    }
+
     // La ricerca numero index (da 0) finisce senza release.
     private void Finish(int index)
     {
@@ -76,15 +84,17 @@ public sealed class DownloadServiceManualPriorityTests : IDisposable
         }
     }
 
-    // Le ricerche girano anche in altri thread: si aspetta la chiamata, poi si conta.
+    // Le ricerche girano anche in altri thread: si aspetta la chiamata e il
+    // suo cancello (il fake conta la chiamata prima di chiedere il cancello),
+    // poi si conta.
     private async Task<(ArrKind Kind, string Query)> Call(int index)
     {
-        for (var i = 0; i < 500 && _arr.SearchReleaseCalls.Count <= index; i++)
+        for (var i = 0; i < 500 && (_arr.SearchReleaseCalls.Count <= index || Gates() <= index); i++)
         {
             await Task.Delay(10);
         }
 
-        Assert.True(_arr.SearchReleaseCalls.Count > index, $"ricerca {index}");
+        Assert.True(_arr.SearchReleaseCalls.Count > index && Gates() > index, $"ricerca {index}");
         return _arr.SearchReleaseCalls[index];
     }
 
