@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.32.0.0",
+        "changelog": "Match: ogni membro della sala invita i suoi amici, non solo chi l'ha aperta; l'invito porta il nome di chi invita e tutti i membri vedono chi è già stato invitato. Gli amici offline si possono invitare: trovano l'invito nella cassetta e nelle notifiche. Per invitare da membro serve l'app 0.44.0.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/davidesidoti/wonderflix/releases/download/watch-party-plugin-v1.32.0/wonderflix-watch-party_1.32.0.zip",
+        "checksum": "9756c7718b3c3b8a2ebabd6788b04858",
+        "timestamp": "2026-12-13T00:00:00Z"
+      },
+      {
         "version": "1.31.0.0",
         "changelog": "Tappabuchi 720p: quando di un titolo non c'è niente in 1080p, \"Serve te\" propone subito il miglior 720p e \"Scarica il migliore intanto\" lo prende; il 1080p lo sostituisce solo con un punteggio almeno uguale. Richieste divise in gruppi (in corso, arrivate, chiuse) con \"Tolta dal server\" e \"Non trovata\". Il genere del Match vale per più nomi (\"Dramma\" e \"Drama\"). Serve l'app 0.42.0.",
         "targetAbi": "10.11.0.0",
