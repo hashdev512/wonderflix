@@ -130,7 +130,7 @@ App (altri membri) ──MatchUpdated chiusa──▶ joinWatchParty(GroupId)
 |---|---|---|
 | `POST Match` | chiunque | stato della sala nuova (chi chiama è membro e creatore); 409 `InAnotherRoom` con `RoomId` |
 | `GET Match/{roomId}` | membro (anche di una sala chiusa, entro 5 minuti) | stato; 409 `NotMember` |
-| `POST Match/{roomId}/Invites` `{UserIds}` | chi ha aperto, `Waiting` | 204; solo amici attivi di chi chiama, non già membri (gli altri si ignorano), al massimo 50 id per richiesta (i successivi si ignorano); 409 `NotCreator`, `Started`, `Closed`; 429 con il limite `Invites`: si invitano quelli che ci stanno e si risponde 429 |
+| `POST Match/{roomId}/Invites` `{UserIds}` | un membro, `Waiting` | 204; solo amici attivi di chi chiama, non già membri (gli altri si ignorano), al massimo 50 id per richiesta (i successivi si ignorano); 409 `NotMember`, `Started`, `Closed`; 429 con il limite `Invites`: si invitano quelli che ci stanno e si risponde 429 |
 | `POST Match/{roomId}/Join` | invitato | stato (anche per chi è già membro, senza cambi); 409 `Started`, `Closed`, `Full`, `NotInvited`, `InAnotherRoom` con `RoomId` |
 | `POST Match/{roomId}/Leave` | membro | 204 sempre (anche se non è più membro o la sala non c'è) |
 | `POST Match/{roomId}/Start` `{Type, Duration, Genre}` | chi ha aperto, `Waiting`, almeno 2 membri | stato (la pila può essere vuota); 409 `NotCreator`, `Started`, `Closed`, `NotEnoughMembers`; 400 filtri non validi |
@@ -144,17 +144,18 @@ App (altri membri) ──MatchUpdated chiusa──▶ joinWatchParty(GroupId)
 ```
 {RoomId, Rev, Phase, CreatorId, CreatorName,
  Members: [{UserId, Name, Voted}],
+ Invited: [UserId],
  Stack: [ItemId],
  Matches: [ItemId],
  NearMatches: [{ItemId, Yes, Of}],
  ClosedReason?, PartyGroupId?}
 ```
 
-  `Stack` è vuoto in attesa. Non ci sono mai i voti dei singoli. `Rev` cresce solo con un cambio visibile nello stato.
+  `Stack` è vuoto in attesa. `Invited` sono gli invitati (da un membro qualsiasi) non ancora entrati: tutti i membri vedono "Invitato" accanto ai propri amici già invitati; manca con un plugin senza `matchMemberInvites`. Non ci sono mai i voti dei singoli. `Rev` cresce solo con un cambio visibile nello stato.
 
 ### 6.5 Inviti e avvisi
 
-- **Invito:** per ogni amico invitato si aggiunge a `Invited`, si manda `MatchInvite{RoomId, FromName}` alle sue sessioni WonderFlix e si crea nella sua cassetta una voce `MatchInvite{RoomId, FromName}`. Reinvitare la stessa persona rimanda l'avviso e non duplica la voce (stesso `RoomId`): la voce torna in cima e non letta.
+- **Invito:** invita un membro qualsiasi, non solo chi ha aperto (funzione `matchMemberInvites` in `Info`; prima rispondeva `NotCreator`). `FromName` è il nome di chi invita. Per ogni amico invitato si aggiunge a `Invited`, si manda `MatchInvite{RoomId, FromName}` alle sue sessioni WonderFlix e si crea nella sua cassetta una voce `MatchInvite{RoomId, FromName}`. Reinvitare la stessa persona rimanda l'avviso e non duplica la voce (stesso `RoomId`): la voce torna in cima e non letta.
 - **Limite:** gli inviti usano il limite `Invites` dei party, con la stessa chiave per chi invita: ogni destinatario conta uno e gli inviti al match e ai party si sommano.
 - **`MatchUpdated{…stato…}`** a tutte le sessioni WonderFlix dei membri attuali. Chi esce non riceve più niente: l'app che esce lo sa già, e quella riconnessa rilegge con `GET` (409 `NotMember`).
 - **Raggruppamento:** al massimo un `MatchUpdated` ogni 250 ms per sala, sempre con l'ultimo stato. Il primo cambio dopo una pausa parte subito.
@@ -206,7 +207,7 @@ Route `/match/:id` nella shell, sotto la barra come la scheda di un titolo. Il t
 
 - **Chi ha aperto:**
   - i filtri di "Cosa guardo stasera?" (stessi controlli, `TonightFiltersBar`, e stesse preferenze salvate nel profilo). Se il genere scelto non c'è per il tipo, si azzera: lo fa la barra dei filtri, quindi vale sia nella finestra sia nella sala;
-  - sotto "Amici online" (o "Nessun amico online"), gli amici online e non in un watch party, e non ancora nella sala, ciascuno con "Invita" (poi "Invitato"; un nuovo clic rimanda l'invito);
+  - sotto "Amici" (o "Nessun amico da invitare"), gli amici non in un watch party e non ancora nella sala, prima gli online e poi gli offline (avatar e nome più spenti: l'invito li aspetta nella cassetta e nelle notifiche), ciascuno con "Invita" (poi "Invitato"; un nuovo clic rimanda l'invito);
   - "Inizia", attivo con almeno 2 membri; sotto, se manca: "Serve almeno un amico nella sala".
 - **Gli altri:** "In attesa che {name} inizi…".
 
@@ -294,8 +295,8 @@ Stato `Closed` senza `PartyGroupId` (`CreatorLeft`, `Inactive`) o 409 `NotMember
 | `matchFull` | Sala piena | Room full |
 | `matchInAnotherRoom` | Sei già in un'altra sala | You're already in another room |
 | `matchInviteFrom` | {name} ti invita a un match | {name} invited you to a movie match |
-| `matchFriendsOnline` | Amici online | Friends online |
-| `matchNoFriendsOnline` | Nessun amico online | No friends online |
+| `matchFriends` | Amici | Friends |
+| `matchNoFriends` | Nessun amico da invitare | No friends to invite |
 
 "Unisciti" c'è già. "Parte per primo" si riferisce al titolo; nessun testo dà per scontato il genere di qualcuno.
 

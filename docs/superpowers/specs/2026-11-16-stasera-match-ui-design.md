@@ -128,7 +128,7 @@ Un widget nuovo, `MatchSeats`, al posto di `MatchMembersBar`.
 ### 5.3 L'attesa
 
 Desktop, due colonne (1,25 e 1, distanza 48):
-- **A sinistra:** i posti; sotto "Amici online" e, per ogni amico, una riga: avatar 32, nome (almeno 160 di larghezza), **"Invita"** subito dopo (pulsante basso, `WfButton.secondary(small: true)`; poi "Invitato"). Nessun amico: "Nessun amico online".
+- **A sinistra:** i posti; sotto "Amici" e, per ogni amico (prima gli online, poi gli offline con avatar e nome più spenti), una riga: avatar 32, nome (almeno 160 di larghezza), **"Invita"** subito dopo (pulsante basso, `WfButton.secondary(small: true)`; poi "Invitato"). Nessun amico: "Nessun amico da invitare".
 - **A destra, chi ha aperto:** un riquadro `surface` con bordo, angoli 10: "Si vota tra" in piccolo, la frase (§3, plurale) e sotto "Inizia" con accanto il motivo: "Serve almeno un amico nella sala" finché manca, poi "Dopo l'inizio non entra più nessuno".
 - **A destra, gli altri:** il riquadro con "In attesa che {nome} inizi…" (i filtri di chi ha aperto non arrivano a chi entra).
 
