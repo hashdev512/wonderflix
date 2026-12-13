@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/app/providers.dart';
+import 'package:wonderflix/app/theme.dart';
 import 'package:wonderflix/core/jellyfin/server_events.dart';
 import 'package:wonderflix/core/social/match_api.dart';
 import 'package:wonderflix/core/social/match_models.dart';
@@ -70,7 +71,13 @@ void main() {
 
   /// La Home finta con "apri" e la pagina della sala `r1` già aperta.
   Future<ProviderContainer> pumpRoom(WidgetTester tester,
-      {MatchState? state, Size surfaceSize = const Size(1440, 900)}) async {
+      {MatchState? state,
+      Size surfaceSize = const Size(1440, 900),
+      SocialFeatures features = const SocialFeatures(
+          friends: true,
+          parties: true,
+          match: true,
+          matchMemberInvites: true)}) async {
     match.rooms['r1'] = state ?? testMatchState();
     final router = GoRouter(
       initialLocation: '/',
@@ -100,8 +107,7 @@ void main() {
     await pumpAppRouter(tester, router, surfaceSize: surfaceSize, overrides: [
       ...socialTestOverrides(social,
           events: events.stream,
-          features: const SocialFeatures(
-              friends: true, parties: true, match: true)),
+          features: features),
       syncPlayApiProvider.overrideWithValue(syncPlay),
       partyChannelApiProvider.overrideWithValue(channelApi),
       matchApiProvider.overrideWithValue(match),
@@ -125,14 +131,33 @@ void main() {
     expect(tester.widget<AskSentence>(find.byType(AskSentence)).voice,
         AskVoice.match);
     expect(find.byKey(const Key('ask-type')), findsOneWidget);
-    expect(find.text('Amici online'), findsOneWidget);
+    expect(find.text('Amici'), findsOneWidget);
     expect(find.byKey(const Key('match-invite-u2')), findsOneWidget);
     expect(find.byKey(const Key('match-invite-u3')), findsOneWidget);
-    expect(find.byKey(const Key('match-invite-u4')), findsNothing,
-        reason: 'offline');
+    expect(find.byKey(const Key('match-invite-u4')), findsOneWidget,
+        reason: 'anche offline: trova l\'invito nella cassetta');
     expect(find.text('Serve almeno un amico nella sala'), findsOneWidget);
     expect(tester.widget<WfButton>(find.byKey(const Key('match-start'))).onPressed,
         isNull);
+  });
+
+  testWidgets('prima gli online, poi gli offline più spenti', (tester) async {
+    await pumpRoom(tester);
+
+    final peach = tester.getTopLeft(find.byKey(const Key('match-friend-u3')));
+    final toad = tester.getTopLeft(find.byKey(const Key('match-friend-u4')));
+    expect(peach.dy, lessThan(toad.dy));
+    expect(
+        tester
+            .widget<Text>(find.byKey(const Key('match-friend-u4')))
+            .style
+            ?.color,
+        WfColors.creamMuted);
+
+    await tester.tap(find.byKey(const Key('match-invite-u4')));
+    await tester.pumpAndSettle();
+
+    expect(match.calls.last, 'invite r1 u4');
   });
 
   testWidgets('Invita manda l\'invito e diventa Invitato', (tester) async {
@@ -177,6 +202,49 @@ void main() {
     expect(find.byKey(const Key('ask-type')), findsNothing);
   });
 
+  testWidgets('chi è entrato su invito invita anche lui i suoi amici',
+      (tester) async {
+    await pumpRoom(tester,
+        state: testMatchState(
+            creatorId: 'u2', creatorName: 'Luigi', members: [luigi, mario]));
+
+    expect(find.text('Amici'), findsOneWidget);
+    expect(find.byKey(const Key('match-invite-u2')), findsNothing,
+        reason: 'è già nella sala');
+
+    await tester.tap(find.byKey(const Key('match-invite-u3')));
+    await tester.pumpAndSettle();
+
+    expect(match.calls.last, 'invite r1 u3');
+  });
+
+  testWidgets('Invitato anche per chi ha invitato un altro membro',
+      (tester) async {
+    await pumpRoom(tester,
+        state: testMatchState(
+            creatorId: 'u2',
+            creatorName: 'Luigi',
+            members: [luigi, mario],
+            invited: ['u3']));
+
+    expect(find.descendant(
+            of: find.byKey(const Key('match-invite-u3')),
+            matching: find.text('Invitato')),
+        findsOneWidget);
+  });
+
+  testWidgets('con un plugin vecchio chi è entrato su invito non invita',
+      (tester) async {
+    await pumpRoom(tester,
+        state: testMatchState(
+            creatorId: 'u2', creatorName: 'Luigi', members: [luigi, mario]),
+        features: const SocialFeatures(
+            friends: true, parties: true, match: true));
+
+    expect(find.text('Amici'), findsNothing);
+    expect(find.byKey(const Key('match-invite-u3')), findsNothing);
+  });
+
   testWidgets('Invita sta subito dopo il nome, non sul bordo della pagina',
       (tester) async {
     await pumpRoom(tester, surfaceSize: const Size(1280, 800));
@@ -201,7 +269,7 @@ void main() {
 
     final seats = tester.getRect(find.byType(MatchSeats));
     await tester.scrollUntilVisible(find.byKey(const Key('match-panel')), 200);
-    final friends = tester.getRect(find.text('Amici online'));
+    final friends = tester.getRect(find.text('Amici'));
     final panel = tester.getRect(find.byKey(const Key('match-panel')));
     expect(seats.left, closeTo(panel.left, 1));
     expect(panel.top, greaterThan(friends.bottom));

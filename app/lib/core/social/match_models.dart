@@ -81,6 +81,7 @@ class MatchState {
     required this.creatorId,
     required this.creatorName,
     this.members = const [],
+    this.invited = const [],
     this.stack = const [],
     this.matches = const [],
     this.nearMatches = const [],
@@ -97,6 +98,10 @@ class MatchState {
         members: [
           for (final raw in json['Members'] as List? ?? const [])
             MatchMember.fromJson(raw as Map<String, dynamic>),
+        ],
+        // Assente con un plugin senza la funzione matchMemberInvites.
+        invited: [
+          for (final raw in json['Invited'] as List? ?? const []) raw as String,
         ],
         stack: [for (final raw in json['Stack'] as List? ?? const []) raw as String],
         matches: [
@@ -121,6 +126,9 @@ class MatchState {
   /// Chi ha aperto per primo, poi nell'ordine d'ingresso.
   final List<MatchMember> members;
 
+  /// Invitati da un membro qualsiasi e non ancora entrati.
+  final List<String> invited;
+
   /// La pila, uguale per tutti e nello stesso ordine.
   final List<String> stack;
 
@@ -136,6 +144,9 @@ class MatchState {
 
   bool isCreator(String userId) =>
       normalizeMatchId(userId) == normalizeMatchId(creatorId);
+
+  bool isInvited(String userId) => invited
+      .any((id) => normalizeMatchId(id) == normalizeMatchId(userId));
 
   bool hasMember(String userId) => members.any(
       (member) => normalizeMatchId(member.userId) == normalizeMatchId(userId));

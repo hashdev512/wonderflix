@@ -63,6 +63,9 @@ abstract final class PluginFeatures {
   /// Il match del film (spec P §6.7).
   static const match = 'match';
 
+  /// Ogni membro della sala del match invita, non solo chi l'ha aperta.
+  static const matchMemberInvites = 'matchMemberInvites';
+
   /// I voti degli amici (spec Q §6.6).
   static const ratings = 'ratings';
 

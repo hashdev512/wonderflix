@@ -275,6 +275,19 @@ void main() {
     expect(SocialFeatures.none.accountAdminLink, isFalse);
   });
 
+  test('Info con gli inviti dei membri: funzione matchMemberInvites',
+      () async {
+    api.install(features: const {
+      PluginFeatures.match,
+      PluginFeatures.matchMemberInvites
+    });
+    final c = container();
+    await pumpEventQueue();
+    expect(c.read(socialAvailabilityProvider),
+        const SocialFeatures(match: true, matchMemberInvites: true));
+    expect(SocialFeatures.none.matchMemberInvites, isFalse);
+  });
+
   test('Info senza il calendario: calendar falso', () async {
     api.install(features: const {PluginFeatures.home});
     final c = container(

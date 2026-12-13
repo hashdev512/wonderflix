@@ -37,6 +37,7 @@ class SocialFeatures {
     this.recommendations = false,
     this.friendsActivity = false,
     this.match = false,
+    this.matchMemberInvites = false,
     this.ratings = false,
     this.reports = false,
     this.push = false,
@@ -110,6 +111,10 @@ class SocialFeatures {
   /// watch party.
   final bool match;
 
+  /// Ogni membro della sala del match invita i suoi amici (spec P §6.5);
+  /// senza, solo chi l'ha aperta.
+  final bool matchMemberInvites;
+
   /// I voti degli amici (spec Q §7.1): come gli amici, solo con l'accesso ai
   /// watch party.
   final bool ratings;
@@ -148,6 +153,7 @@ class SocialFeatures {
       other.recommendations == recommendations &&
       other.friendsActivity == friendsActivity &&
       other.match == match &&
+      other.matchMemberInvites == matchMemberInvites &&
       other.ratings == ratings &&
       other.reports == reports &&
       other.push == push &&
@@ -174,6 +180,7 @@ class SocialFeatures {
       recommendations,
       friendsActivity,
       match,
+      matchMemberInvites,
       ratings,
       reports,
       push,
@@ -184,7 +191,7 @@ class SocialFeatures {
       'inbox: $inbox, requests: $requests, requestsGroups: $requestsGroups, collections: $collections, '
       'avatars: $avatars, account: $account, home: $home, '
       'upcomingSeries: $upcomingSeries, upcomingMovies: $upcomingMovies, calendar: $calendar, downloads: $downloads, downloadsSearchJobs: $downloadsSearchJobs, space: $space, '
-      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, ratings: $ratings, reports: $reports, push: $push, known: $known)';
+      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, matchMemberInvites: $matchMemberInvites, ratings: $ratings, reports: $reports, push: $push, known: $known)';
 }
 
 /// Chiede `Info` al plugin dopo il login e a ogni connessione del WebSocket,
@@ -299,6 +306,8 @@ class SocialAvailability extends Notifier<SocialFeatures> {
         friendsActivity:
             _canJoin && info.features.contains(PluginFeatures.friendsActivity),
         match: _canJoin && info.features.contains(PluginFeatures.match),
+        matchMemberInvites: _canJoin &&
+            info.features.contains(PluginFeatures.matchMemberInvites),
         ratings: _canJoin && info.features.contains(PluginFeatures.ratings),
         // Come inbox: non dipende dall'accesso ai watch party (piano 24b).
         reports: info.features.contains(PluginFeatures.reports),

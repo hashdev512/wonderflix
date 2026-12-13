@@ -18,6 +18,7 @@ import '../friends/friends_controller.dart';
 import '../friends/friends_panel.dart';
 import '../library/library_providers.dart';
 import '../profiles/profile_preferences.dart';
+import '../social/social_providers.dart';
 import '../tonight/ask_parts.dart';
 import '../tonight/ask_sentence.dart';
 import '../tonight/tonight_controller.dart';
@@ -33,7 +34,7 @@ import 'match_titles.dart';
 
 const _muted = TextStyle(color: WfColors.creamMuted);
 
-/// Le etichette piccole della sala ("Amici online", "Si vota tra").
+/// Le etichette piccole della sala ("Amici", "Si vota tra").
 const _label = TextStyle(
     color: WfColors.creamMuted, fontSize: 13, fontWeight: FontWeight.w600);
 
@@ -461,18 +462,21 @@ class _MatchScreenState extends ConsumerState<MatchScreen> {
   /// (spec §5.3); nello stretto uno sotto l'altro.
   Widget _waiting(AppLocalizations l, MatchState state, bool compact) {
     final creator = state.isCreator(ref.watch(currentUserIdProvider));
+    // Con un plugin vecchio solo chi ha aperto può invitare (NotCreator).
+    final canInvite = creator ||
+        ref.watch(
+            socialAvailabilityProvider.select((f) => f.matchMemberInvites));
     final enough = state.members.length >= matchMinMembers;
+    final room = ref.watch(matchRoomProvider);
     final left = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         MatchSeats(state: state),
-        // Solo chi ha aperto può invitare (il plugin risponde NotCreator).
-        if (creator) ...[
+        if (canInvite) ...[
           const SizedBox(height: 26),
           _InviteFriends(
               state: state,
-              invited: ref.watch(
-                  matchRoomProvider.select((v) => v?.invited ?? const {})),
+              isInvited: (userId) => room?.isInvited(userId) ?? false,
               onInvite: _invite),
         ],
       ],
@@ -545,14 +549,18 @@ const _friendAvatarSize = 32.0;
 /// Larghezza minima del nome di un amico da invitare.
 const _friendNameMin = 160.0;
 
-/// Gli amici online, fuori da un watch party e non ancora nella sala, con
-/// "Invita" (spec P §7.3). Un nuovo clic su "Invitato" rimanda l'invito.
+/// Gli amici fuori da un watch party e non ancora nella sala, con "Invita"
+/// (spec P §7.3): prima gli online, poi gli offline più spenti, che trovano
+/// l'invito nella cassetta e nelle notifiche. Un nuovo clic su "Invitato"
+/// rimanda l'invito.
 class _InviteFriends extends ConsumerWidget {
   const _InviteFriends(
-      {required this.state, required this.invited, required this.onInvite});
+      {required this.state, required this.isInvited, required this.onInvite});
 
   final MatchState state;
-  final Set<String> invited;
+
+  /// Invitato da questo client o da un altro membro della sala.
+  final bool Function(String userId) isInvited;
   final Future<void> Function(String userId) onInvite;
 
   @override
@@ -560,35 +568,46 @@ class _InviteFriends extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final friends = ref.watch(friendsControllerProvider.select(
         (s) => s.snapshot.friends));
-    final online = [
+    final invitable = [
       for (final FriendEntry friend in sortFriends(friends))
-        if (friend.online && friend.party == null && !state.hasMember(friend.userId))
-          friend,
+        if (friend.party == null && !state.hasMember(friend.userId)) friend,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l.matchFriendsOnline, style: _label),
+        Text(l.matchFriends, style: _label),
         const SizedBox(height: 12),
-        if (online.isEmpty) Text(l.matchNoFriendsOnline, style: _muted),
-        for (final friend in online)
+        if (invitable.isEmpty) Text(l.matchNoFriends, style: _muted),
+        for (final friend in invitable)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: WfColors.surface))),
             child: Row(
               children: [
-                UserAvatar.lookup(
-                    userId: friend.userId,
-                    name: friend.name,
-                    size: _friendAvatarSize),
+                Semantics(
+                  label: friend.online ? l.friendsOnline : l.friendsOffline,
+                  // Offline più spento, come nel pannello Amici.
+                  child: Opacity(
+                    opacity: friend.online ? 1 : 0.6,
+                    child: UserAvatar.lookup(
+                        userId: friend.userId,
+                        name: friend.name,
+                        size: _friendAvatarSize),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 // "Invita" subito dopo il nome, non in fondo alla riga.
                 Flexible(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minWidth: _friendNameMin),
                     child: Text(friend.name,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                        key: Key('match-friend-${friend.userId}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: friend.online
+                            ? null
+                            : const TextStyle(color: WfColors.creamMuted)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -596,10 +615,10 @@ class _InviteFriends extends ConsumerWidget {
                   key: Key('match-invite-${friend.userId}'),
                   // Col dito si tocca su almeno 44: nello stretto è alto.
                   small: !FormFactor.of(context).compact,
-                  icon: invited.contains(friend.userId)
+                  icon: isInvited(friend.userId)
                       ? LucideIcons.check
                       : LucideIcons.userPlus,
-                  label: invited.contains(friend.userId)
+                  label: isInvited(friend.userId)
                       ? l.matchInvited
                       : l.matchInviteFriend,
                   onPressed: () => unawaited(onInvite(friend.userId)),

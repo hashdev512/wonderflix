@@ -41,10 +41,15 @@ class MatchRoomView {
   final int sent;
 
   /// Amici invitati da questo client: il pulsante della pagina dice
-  /// "Invitato", anche per l'invito partito dal pannello Amici.
+  /// "Invitato", anche per l'invito partito dal pannello Amici, prima che
+  /// arrivi lo stato (e con un plugin che non manda `Invited`).
   final Set<String> invited;
 
   bool get closed => gone || state?.phase == MatchPhase.closed;
+
+  /// Invitato da questo client o, secondo lo stato, da un altro membro.
+  bool isInvited(String userId) =>
+      invited.contains(userId) || (state?.isInvited(userId) ?? false);
 
   /// A che punto della pila è [userId]: il più avanti tra il voto in volo e
   /// quello confermato (0 se non è un membro).
@@ -220,7 +225,8 @@ class MatchRoomController extends Notifier<MatchRoomView?> {
     }
   }
 
-  /// Invita amici (solo chi ha aperto, in attesa).
+  /// Invita amici (un membro qualsiasi, in attesa; con un plugin vecchio
+  /// solo chi ha aperto).
   Future<MatchFailure?> invite(List<String> userIds) async {
     final current = state;
     if (current == null || current.closed) return MatchFailure.closed;

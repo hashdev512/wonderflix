@@ -15,6 +15,7 @@ MatchState testMatchState({
   List<MatchMember> members = const [
     MatchMember(userId: 'u1', name: 'Mario', voted: 0),
   ],
+  List<String> invited = const [],
   List<String> stack = const [],
   List<String> matches = const [],
   List<MatchNearMatch> nearMatches = const [],
@@ -28,6 +29,7 @@ MatchState testMatchState({
       creatorId: creatorId,
       creatorName: creatorName,
       members: members,
+      invited: invited,
       stack: stack,
       matches: matches,
       nearMatches: nearMatches,
@@ -46,6 +48,7 @@ Map<String, Object?> matchStateJson(MatchState state) => {
         for (final member in state.members)
           {'UserId': member.userId, 'Name': member.name, 'Voted': member.voted},
       ],
+      'Invited': state.invited,
       'Stack': state.stack,
       'Matches': state.matches,
       'NearMatches': [
