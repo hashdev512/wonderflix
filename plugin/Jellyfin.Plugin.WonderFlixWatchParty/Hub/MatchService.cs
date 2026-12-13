@@ -82,15 +82,17 @@ public sealed class MatchService(
     }
 
     /// <summary>
-    /// Invita amici attivi di chi ha aperto la sala, in attesa (spec P §6.5);
+    /// Un membro qualsiasi invita i suoi amici attivi, in attesa (spec P §6.5);
     /// gli altri id si saltano. Oltre il limite invita quelli che ci stanno e
-    /// risponde RateLimited. Avviso MatchInvite e voce nella cassetta.
+    /// risponde RateLimited. Avviso MatchInvite e voce nella cassetta, col
+    /// nome di chi invita.
     /// </summary>
     public async Task<MatchOutcome> InviteAsync(Guid userId, Guid roomId, IReadOnlyList<string>? userIds)
     {
         var targets = new List<Guid>();
         var limited = false;
         string fromName;
+        Delivery? delivery;
         lock (_lock)
         {
             if (!_rooms.TryGetValue(roomId, out var room) || !room.IsOpen)
@@ -98,9 +100,9 @@ public sealed class MatchService(
                 return MatchOutcome.Conflict(MatchReasons.Closed);
             }
 
-            if (room.CreatorId != userId)
+            if (room.NameOf(userId) is not { } inviter)
             {
-                return MatchOutcome.Conflict(MatchReasons.NotCreator);
+                return MatchOutcome.Conflict(MatchReasons.NotMember);
             }
 
             if (room.Phase != MatchPhases.Waiting || room.Drawing)
@@ -108,6 +110,7 @@ public sealed class MatchService(
                 return MatchOutcome.Conflict(MatchReasons.Started);
             }
 
+            var rev = room.Rev;
             foreach (var raw in (userIds ?? []).Take(MaxInvitesPerRequest))
             {
                 if (!Guid.TryParse(raw, out var id) || targets.Contains(id) || room.IsMember(id))
@@ -130,8 +133,11 @@ public sealed class MatchService(
                 targets.Add(id);
             }
 
-            fromName = room.CreatorName;
+            fromName = inviter;
+            delivery = room.Rev == rev ? null : Push(room, immediate: false);
         }
+
+        Deliver(delivery);
 
         logger.LogDebug("Inviti alla sala del match {RoomId}: {Count}", N(roomId), targets.Count);
         var payload = JsonSerializer.Serialize(SocialEvent.MatchInvite(N(roomId), fromName));

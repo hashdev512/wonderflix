@@ -324,7 +324,7 @@ public class MatchRoomTests
             "{\"RoomId\":\"" + room.Id.ToString("N") + "\",\"Rev\":" + room.Rev + ",\"Phase\":\"Voting\","
             + "\"CreatorId\":\"" + _mario.ToString("N") + "\",\"CreatorName\":\"Mario\","
             + "\"Members\":[{\"UserId\":\"" + _mario.ToString("N") + "\",\"Name\":\"Mario\",\"Voted\":3},"
-            + "{\"UserId\":\"" + _luigi.ToString("N") + "\",\"Name\":\"Luigi\",\"Voted\":3}],"
+            + "{\"UserId\":\"" + _luigi.ToString("N") + "\",\"Name\":\"Luigi\",\"Voted\":3}],\"Invited\":[],"
             + "\"Stack\":[\"" + _dune.ToString("N") + "\",\"" + _alien.ToString("N") + "\",\"" + _heat.ToString("N") + "\"],"
             + "\"Matches\":[\"" + _heat.ToString("N") + "\"],"
             + "\"NearMatches\":[{\"ItemId\":\"" + _dune.ToString("N") + "\",\"Yes\":1,\"Of\":2}]}",

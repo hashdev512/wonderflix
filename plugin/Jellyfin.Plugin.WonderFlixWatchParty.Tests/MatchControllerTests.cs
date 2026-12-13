@@ -96,7 +96,7 @@ public sealed class MatchControllerTests : IDisposable
         AssertReason(MatchReasons.NotEnoughMembers, (await Controller(_mario).Start(room, new MatchStartRequest())).Result);
         AssertReason(MatchReasons.NotStarted, await Controller(_mario).Vote(room, new MatchVoteRequest { ItemId = someone, Yes = false }));
         AssertReason(MatchReasons.NotStarted, (await Controller(_mario).More(room)).Result);
-        AssertReason(MatchReasons.NotCreator, await Controller(_luigi).Invite(room, new InviteRequest()));
+        AssertReason(MatchReasons.NotMember, await Controller(_luigi).Invite(room, new InviteRequest()));
         AssertReason(MatchReasons.Closed, await Controller(_mario).Party(someone, new MatchPartyRequest { GroupId = someone }));
     }
 

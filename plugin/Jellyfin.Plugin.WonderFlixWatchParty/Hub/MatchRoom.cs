@@ -76,7 +76,20 @@ public sealed class MatchRoom
 
     public bool IsMember(Guid userId) => _members.Any(m => m.UserId == userId);
 
-    public void Invite(Guid userId) => _invited.Add(userId);
+    /// <summary>Il nome di un membro; null se non è nella sala.</summary>
+    public string? NameOf(Guid userId) => _members.Find(m => m.UserId == userId)?.Name;
+
+    /// <summary>
+    /// Aggiunge un invitato: cambia lo stato (Rev) solo se è nuovo, perché
+    /// i membri vedono gli invitati che non sono ancora entrati.
+    /// </summary>
+    public void Invite(Guid userId)
+    {
+        if (_invited.Add(userId))
+        {
+            Rev++;
+        }
+    }
 
     /// <summary>
     /// Entra un invitato; restituisce il motivo del no (MatchReasons) o null.
@@ -248,6 +261,7 @@ public sealed class MatchRoom
             N(CreatorId),
             CreatorName,
             _members.Select(m => new MatchMemberDto(N(m.UserId), m.Name, Voted(m.UserId))).ToList(),
+            _invited.Where(id => !IsMember(id)).Select(N).ToList(),
             _stack.Select(N).ToList(),
             _matches.Select(N).ToList(),
             NearMatches(),

@@ -63,6 +63,7 @@ public sealed record MatchStateDto(
     [property: JsonPropertyName("CreatorId")] string CreatorId,
     [property: JsonPropertyName("CreatorName")] string CreatorName,
     [property: JsonPropertyName("Members")] IReadOnlyList<MatchMemberDto> Members,
+    [property: JsonPropertyName("Invited")] IReadOnlyList<string> Invited,
     [property: JsonPropertyName("Stack")] IReadOnlyList<string> Stack,
     [property: JsonPropertyName("Matches")] IReadOnlyList<string> Matches,
     [property: JsonPropertyName("NearMatches")] IReadOnlyList<MatchNearMatchDto> NearMatches,

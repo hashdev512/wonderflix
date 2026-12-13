@@ -110,12 +110,46 @@ public sealed class MatchServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyTheCreatorInvitesWhileWaiting()
+    public async Task AnyMemberInvitesTheirFriendsUnderTheirName()
     {
         var room = await RoomWithLuigiAsync();
         await TestRecommendations.MakeFriendsAsync(_friends, _luigi.Id, _peach.Id);
 
-        AssertConflict(MatchReasons.NotCreator, await _match.InviteAsync(_luigi.Id, room, [Id(_peach.Id)]));
+        Assert.Equal(HubStatus.Ok, (await _match.InviteAsync(_luigi.Id, room, [Id(_peach.Id)])).Status);
+
+        Assert.Contains(
+            _server.SentTo("s-peach"),
+            payload => payload == JsonSerializer.Serialize(SocialEvent.MatchInvite(Id(room), "Luigi")));
+        Assert.Equal(HubStatus.Ok, _match.Join(_peach.Id, room).Status);
+    }
+
+    [Fact]
+    public async Task MembersSeeWhoIsInvitedUntilTheyJoin()
+    {
+        var room = await RoomWithLuigiAsync();
+        await TestRecommendations.MakeFriendsAsync(_friends, _luigi.Id, _peach.Id);
+        Assert.Empty(_match.Get(_mario.Id, room).State!.Invited);
+
+        await _match.InviteAsync(_luigi.Id, room, [Id(_peach.Id)]);
+        _time.Advance(MatchService.PushInterval);
+
+        Assert.Equal(new[] { Id(_peach.Id) }, Updates("s-mario")[^1].Invited);
+        var rev = _match.Get(_mario.Id, room).State!.Rev;
+
+        await _match.InviteAsync(_luigi.Id, room, [Id(_peach.Id)]);
+        Assert.Equal(rev, _match.Get(_mario.Id, room).State!.Rev);
+
+        _match.Join(_peach.Id, room);
+        Assert.Empty(_match.Get(_mario.Id, room).State!.Invited);
+    }
+
+    [Fact]
+    public async Task OnlyMembersInviteWhileWaiting()
+    {
+        var room = await RoomWithLuigiAsync();
+        await TestRecommendations.MakeFriendsAsync(_friends, _mario.Id, _peach.Id);
+
+        AssertConflict(MatchReasons.NotMember, await _match.InviteAsync(_peach.Id, room, [Id(_mario.Id)]));
         AssertConflict(MatchReasons.Closed, await _match.InviteAsync(_mario.Id, Guid.NewGuid(), [Id(_luigi.Id)]));
 
         _match.Start(_mario.Id, room, AnyTitle);
@@ -194,6 +228,8 @@ public sealed class MatchServiceTests : IDisposable
     public async Task MembersHearWhoJoins()
     {
         var room = await RoomWithLuigiAsync();
+        // L'invito ha già mandato uno stato: l'ingresso arriva dopo 250 ms.
+        _time.Advance(MatchService.PushInterval);
 
         var update = Updates("s-mario")[^1];
         Assert.Equal(Id(room), update.RoomId);

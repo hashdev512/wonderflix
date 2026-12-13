@@ -253,7 +253,8 @@ uscite in arrivo.
 - **Match del film (dalla 1.10.0):** le sale stanno in memoria, una per
   utente, al massimo 8 membri. `POST Match` apre una sala; chi l'ha aperta
   invita amici (`POST Match/{roomId}/Invites`, avviso `MatchInvite` e voce
-  nella cassetta), gli invitati entrano con `POST Match/{roomId}/Join`
+  nella cassetta; dalla 1.32.0 invita ogni membro, col proprio nome, e lo
+  stato ha `Invited`, gli invitati non ancora entrati), gli invitati entrano con `POST Match/{roomId}/Join`
   finché è in attesa. `POST Match/{roomId}/Start` `{Type, Duration, Genre,
   Rating}` (`Rating` dalla 1.10.1: `any`, `good` voto 7 o più, `bad` voto 5
   o meno; assente vale `any`) pesca 30 titoli a caso che nessun membro ha visto o iniziato e che tutti
@@ -329,7 +330,7 @@ uscite in arrivo.
   inode di `stat` (Jellyfin vede gli stessi percorsi del seedbox).
 - **Funzioni:** `GET Info` annuncia quello che il plugin sa fare; dalla 1.5.0
   ci sono sempre anche `collections` e `avatars`, dalla 1.6.0 anche
-  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`); `upcomingSeries` e `upcomingMovies`
+  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`), dalla 1.32.0 anche `matchMemberInvites` (subito dopo `accountAdminLink`); `upcomingSeries` e `upcomingMovies`
   solo con Sonarr e Radarr configurati, e `calendar` con almeno uno dei due. Gli endpoint delle saghe e delle
   immagini sono aperti a ogni utente che ha fatto l'accesso. Quelli di
   `account` dipendono dalla rotta: `Account/Contacts` per ogni utente che ha
