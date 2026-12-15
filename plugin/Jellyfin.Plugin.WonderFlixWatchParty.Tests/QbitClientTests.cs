@@ -9,7 +9,7 @@ public class QbitClientTests
 {
     private const string Torrents = """
         [{"hash":"abcdef0123456789","name":"Film.2026.1080p","size":5000000000,"progress":1,"ratio":1.5,
-          "seeding_time":864000,"tracker":"https://tracker.example/announce","state":"stalledUP",
+          "seeding_time":864000,"completion_on":1790000000,"added_on":1789990000,"tracker":"https://tracker.example/announce","state":"stalledUP",
           "save_path":"/srv/seedings","content_path":"/srv/seedings/Film.2026.1080p"}]
         """;
 
@@ -89,6 +89,8 @@ public class QbitClientTests
         Assert.Equal(5000000000, torrent.Size);
         Assert.Equal(1.5, torrent.Ratio);
         Assert.Equal(864000, torrent.SeedingTime);
+        Assert.Equal(1790000000, torrent.CompletionOn);
+        Assert.Equal(1789990000, torrent.AddedOn);
         Assert.Equal("stalledUP", torrent.State);
         Assert.Equal("/srv/seedings", torrent.SavePath);
         Assert.Equal("/srv/seedings/Film.2026.1080p", torrent.ContentPath);

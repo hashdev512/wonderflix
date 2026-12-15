@@ -416,6 +416,22 @@ public sealed class SpaceScanTests : IDisposable
     }
 
     [Fact]
+    public async Task TheCleanupShowsTheSeedDaysWithoutAClockJump()
+    {
+        _qbit.Torrents.Add(new QbitTorrent
+        {
+            Hash = "t1", Name = "Old", Size = 3 * Gb, Progress = 1, Ratio = 1, Tracker = "https://itatorrents.xyz/a", SavePath = "/srv/seedings",
+            SeedingTime = (long)TimeSpan.FromDays(155).TotalSeconds, CompletionOn = Now.AddDays(-3).ToUnixTimeSeconds(),
+        });
+        _qbit.Files["t1"] = [new QbitFile { Name = "Old.mkv", Size = 3 * Gb }];
+        _probe.Files["/srv/seedings/Old.mkv"] = new FileStamp(new FileId(3, 1), 1, 3 * Gb);
+
+        var torrent = Assert.Single((await ScanAsync()).Cleanup.Torrents);
+
+        Assert.Equal((3.0, false, Now.AddDays(27)), (torrent.SeedingDays, torrent.CanRemoveNow, torrent.ExpectedAt));
+    }
+
+    [Fact]
     public async Task QbitDownMeansNoOrphans()
     {
         _qbit.Fail = QbitError.Unreachable;

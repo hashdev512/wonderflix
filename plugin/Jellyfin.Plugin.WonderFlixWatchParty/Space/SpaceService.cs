@@ -284,7 +284,7 @@ public sealed partial class SpaceService(
 
                 // Il tracker dal vivo; se qBittorrent non ne ha uno attivo, quello salvato.
                 var host = SeedRule.HostOf(now.Tracker) is { Length: > 0 } h ? h : torrent.Tracker;
-                var facts = new TorrentFacts(torrent.Hash, torrent.Name, host, now.Size, now.Progress, now.Ratio, now.SeedingTime);
+                var facts = new TorrentFacts(torrent.Hash, torrent.Name, host, now.Size, now.Progress, now.Ratio, SeedRule.EffectiveSeedingSeconds(now, time.GetUtcNow()));
                 if (SeedRule.Check(facts, settings.Seed, time.GetUtcNow()).CanRemoveNow)
                 {
                     await RemovePendingAsync(torrent, cancellationToken).ConfigureAwait(false);
@@ -364,7 +364,7 @@ public sealed partial class SpaceService(
             host = hosts.FirstOrDefault(h => SeedRule.IsProtected(h, settings.Seed.ProtectedDomains)) ?? hosts.FirstOrDefault() ?? "";
         }
 
-        return new TorrentFacts(hash, torrent.Name ?? "", host, torrent.Size, torrent.Progress, torrent.Ratio, torrent.SeedingTime);
+        return new TorrentFacts(hash, torrent.Name ?? "", host, torrent.Size, torrent.Progress, torrent.Ratio, SeedRule.EffectiveSeedingSeconds(torrent, time.GetUtcNow()));
     }
 
     /// <summary>La quota dal file del cron; null se non è configurato o non si legge.</summary>

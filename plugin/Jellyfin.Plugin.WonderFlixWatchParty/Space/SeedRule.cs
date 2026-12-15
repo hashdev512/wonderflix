@@ -1,6 +1,6 @@
 namespace Jellyfin.Plugin.WonderFlixWatchParty.Space;
 
-/// <summary>Quello che serve sapere di un torrent per decidere se si può togliere (spec U §6.3).</summary>
+/// <summary>Quello che serve sapere di un torrent per decidere se si può togliere (spec U §6.3). <c>SeedingSeconds</c> viene da <see cref="SeedRule.EffectiveSeedingSeconds"/>.</summary>
 public sealed record TorrentFacts(string Hash, string Name, string TrackerHost, long SizeBytes, double Progress, double Ratio, long SeedingSeconds);
 
 /// <summary>La regola del seed obbligatorio: i domini protetti, il rapporto e i giorni (spec U §6.3).</summary>
@@ -36,6 +36,22 @@ public static class SeedRule
 
         return new SeedVerdict(false, now.AddSeconds(requiredSeconds - torrent.SeedingSeconds));
     }
+
+    /// <summary>
+    /// I secondi di seed che contano: mai più del tempo passato dalla fine del download (o dall'aggiunta, se la fine
+    /// non si sa). Se l'orologio del server salta in avanti, qBittorrent aggiunge il salto a <c>seeding_time</c>.
+    /// Senza nessuna delle due date vale <c>seeding_time</c>; con una data nel futuro vale 0.
+    /// </summary>
+    public static long EffectiveSeedingSeconds(QbitTorrent torrent, DateTimeOffset now)
+    {
+        var since = IsSet(torrent.CompletionOn) ? torrent.CompletionOn : torrent.AddedOn;
+        return IsSet(since)
+            ? Math.Max(0, Math.Min(torrent.SeedingTime, now.ToUnixTimeSeconds() - since))
+            : torrent.SeedingTime;
+    }
+
+    /// <summary>Falso per i valori che non sono una data vera: -1, 0, il primo giorno del 1970 e 4294967295.</summary>
+    private static bool IsSet(long unixSeconds) => unixSeconds > SecondsPerDay && unixSeconds != uint.MaxValue;
 
     /// <summary>Vero se l'host è uno dei domini o un suo sottodominio, senza badare alle maiuscole.</summary>
     public static bool IsProtected(string trackerHost, IReadOnlyList<string> domains) =>

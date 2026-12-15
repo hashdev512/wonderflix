@@ -46,6 +46,44 @@ public class SeedRuleTests
         Assert.True(verdict.CanRemoveNow);
     }
 
+    // Ore fa, rispetto a Now: il download è finito (o il torrent è stato aggiunto) allora.
+    private static long HoursAgo(int hours) => Now.AddHours(-hours).ToUnixTimeSeconds();
+
+    private static long Effective(TimeSpan seeding, long completionOn, long addedOn) =>
+        SeedRule.EffectiveSeedingSeconds(
+            new QbitTorrent { SeedingTime = (long)seeding.TotalSeconds, CompletionOn = completionOn, AddedOn = addedOn }, Now);
+
+    [Fact]
+    public void AClockJumpDoesNotCountAsSeed() =>
+        Assert.Equal(9 * 3600, Effective(TimeSpan.FromDays(152), HoursAgo(9), HoursAgo(12)));
+
+    [Fact]
+    public void ANormalSeedingTimeStaysAsItIs() =>
+        Assert.Equal(20 * 86_400, Effective(TimeSpan.FromDays(20), HoursAgo(25 * 24), HoursAgo(26 * 24)));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(86_400)]
+    [InlineData(4_294_967_295)]
+    public void WithoutACompletionTheAddedDateCounts(long unset) =>
+        Assert.Equal(12 * 3600, Effective(TimeSpan.FromDays(152), unset, HoursAgo(12)));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(86_400)]
+    [InlineData(4_294_967_295)]
+    public void WithoutAnyDateTheSeedingTimeStaysAsItIs(long unset) =>
+        Assert.Equal(152 * 86_400, Effective(TimeSpan.FromDays(152), unset, unset));
+
+    [Fact]
+    public void ADateInTheFutureGivesNoSeed()
+    {
+        Assert.Equal(0, Effective(TimeSpan.FromDays(40), HoursAgo(-24), HoursAgo(12)));
+        Assert.Equal(0, Effective(TimeSpan.FromDays(40), -1, HoursAgo(-24)));
+    }
+
     [Fact]
     public void ASubdomainIsProtected()
     {

@@ -22,9 +22,17 @@ public sealed class QbitTorrent
     [JsonPropertyName("ratio")]
     public double Ratio { get; set; }
 
-    /// <summary>Secondi passati in seed.</summary>
+    /// <summary>Secondi passati in seed, come li conta qBittorrent: per la regola del seed vale <see cref="SeedRule.EffectiveSeedingSeconds"/>.</summary>
     [JsonPropertyName("seeding_time")]
     public long SeedingTime { get; set; }
+
+    /// <summary>Quando ha finito di scaricare, in secondi Unix; -1, 0 o 4294967295 se non si sa.</summary>
+    [JsonPropertyName("completion_on")]
+    public long CompletionOn { get; set; }
+
+    /// <summary>Quando è stato aggiunto, in secondi Unix.</summary>
+    [JsonPropertyName("added_on")]
+    public long AddedOn { get; set; }
 
     /// <summary>Il tracker in uso; vuoto se non ce n'è uno attivo.</summary>
     [JsonPropertyName("tracker")]

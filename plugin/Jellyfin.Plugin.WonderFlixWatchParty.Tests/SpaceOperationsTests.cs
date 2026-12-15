@@ -536,6 +536,20 @@ public sealed class SpaceOperationsTests : IDisposable
         Assert.Equal(SpaceOperationStates.Done, op.State);
     }
 
+    [Theory]
+    [InlineData(SpaceKinds.Torrent, "torrent:" + Hash)]
+    [InlineData(SpaceKinds.AllTorrents, "all-torrents")]
+    public async Task ACleanupTorrentWithASeedInflatedByTheClockStays(string kind, string key)
+    {
+        MakeTorrentOnly();
+        Protect(TimeSpan.FromDays(152));
+        _torrent.CompletionOn = _time.GetUtcNow().AddHours(-9).ToUnixTimeSeconds();
+
+        await RunAsync(kind, key);
+
+        Assert.Empty(_qbit.Deleted);
+    }
+
     [Fact]
     public async Task AllTorrentsTakesTheOnesThatCanGoNow()
     {
@@ -568,6 +582,24 @@ public sealed class SpaceOperationsTests : IDisposable
         Assert.Equal((SpaceKinds.Torrent, "torrent:h1", "Coco", SpaceOperationStates.Done), (auto.Kind, auto.Key, auto.Title, auto.State));
         Assert.Equal([SpaceSteps.RemoveTorrents, SpaceSteps.ReadQuota], auto.Steps.Select(s => s.Name));
         Assert.All(auto.Steps, s => Assert.Equal(SpaceStepStates.Done, s.State));
+    }
+
+    [Fact]
+    public async Task APendingTorrentWithASeedInflatedByTheClockWaitsForTheRealDays()
+    {
+        Protect(TimeSpan.FromDays(152));
+        _torrent.CompletionOn = _time.GetUtcNow().AddHours(-9).ToUnixTimeSeconds();
+        await RunAsync(SpaceKinds.Movie, "movie:12");
+        Assert.Equal(_time.GetUtcNow().AddDays(30).AddHours(-9), Assert.Single(_service.Read(b => b.Pending.ToList())).ExpectedAt);
+
+        await _service.CheckPendingAsync(CancellationToken.None);
+        Assert.Empty(_qbit.Deleted);
+        Assert.Single(_service.Read(b => b.Pending.ToList()));
+
+        _time.Advance(TimeSpan.FromDays(30) - TimeSpan.FromHours(9));
+        await _service.CheckPendingAsync(CancellationToken.None);
+
+        Assert.Equal([Hash], Assert.Single(_qbit.Deleted));
     }
 
     [Fact]
