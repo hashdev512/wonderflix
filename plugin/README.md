@@ -323,10 +323,15 @@ uscite in arrivo.
   - **Regola in qui da correggere** (a mano, sul seedbox): "Stop old
     ItaTorrents downloaded seedings" ha la condizione sullo stato in OR
     (`STATE ≠ downloading` OR `STATE ≠ stalled_downloading`, sempre vera):
-    deve essere AND.
+    deve essere AND. Dal 2026-12-15 la regola chiede anche
+    `COMPLETION_ON_AGE` ≥ 30 giorni insieme a `TIME_ACTIVE` ≥ 30 giorni, per
+    non contare come seed un salto dell'orologio (vedi sotto).
   I torrent di ItaTorrents e ShareIsland si tolgono solo con ratio 10 o 30
   giorni di seed e finiti di scaricare; fino ad allora restano in attesa e il
-  plugin li controlla ogni ora. Il collegamento titolo-torrent usa device e
+  plugin li controlla ogni ora. I giorni di seed non superano mai il tempo
+  passato dalla fine del download (`completion_on`, o `added_on` se manca):
+  se l'orologio del server salta in avanti, qBittorrent aggiunge il salto a
+  `seeding_time`. Il collegamento titolo-torrent usa device e
   inode di `stat` (Jellyfin vede gli stessi percorsi del seedbox).
 - **Funzioni:** `GET Info` annuncia quello che il plugin sa fare; dalla 1.5.0
   ci sono sempre anche `collections` e `avatars`, dalla 1.6.0 anche
