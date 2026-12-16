@@ -44,6 +44,7 @@ public class ReleaseQueriesTests
         Assert.Equal(
             [
                 ("tvsearch", Slime, (int?)2, (int?)null),
+                ("tvsearch", Slime, null, null),
                 ("search", "Tensei Shitara Slime Datta Ken S2", null, null),
                 ("search", "Tensei shitara Slime Datta Ken 2nd Season", null, null),
                 ("search", "That Time I Got Reincarnated as a Slime Season 2", null, null),
@@ -74,6 +75,7 @@ public class ReleaseQueriesTests
         Assert.Equal(
             [
                 ("tvsearch", Slime, (int?)2, (int?)1),
+                ("tvsearch", Slime, null, null),
                 ("search", $"{Slime} 25", null, null),
                 ("search", "Tensei Shitara Slime Datta Ken S2 01", null, null),
                 ("search", "Tensei shitara Slime Datta Ken 2nd Season 01", null, null),
@@ -94,6 +96,7 @@ public class ReleaseQueriesTests
         Assert.Equal(
             [
                 ("tvsearch", "Frieren", (int?)1, (int?)5),
+                ("tvsearch", "Frieren", null, null),
                 ("search", "Frieren 05", null, null),
                 ("search", "Frieren - Oltre la fine del viaggio S01E05", null, null),
                 ("search", "Frieren - Oltre la fine del viaggio 05", null, null),
@@ -102,12 +105,12 @@ public class ReleaseQueriesTests
     }
 
     [Fact]
-    public void StandardEpisodeIsOneTvSearch()
+    public void StandardEpisodeSearchesTheTitleWithAndWithoutNumbers()
     {
         var series = new SonarrSeries { Title = "Severance", SeriesType = "standard", AlternateTitles = [Scene("Severance Alt", 1)] };
         var episode = new SonarrEpisode { SeasonNumber = 1, EpisodeNumber = 3, AbsoluteEpisodeNumber = 3, SceneSeasonNumber = 1, SceneEpisodeNumber = 3 };
 
-        Assert.Equal([("tvsearch", "Severance", (int?)1, (int?)3)], ReleaseQueries.ForEpisode(series, episode));
+        Assert.Equal([("tvsearch", "Severance", (int?)1, (int?)3), ("tvsearch", "Severance", null, null)], ReleaseQueries.ForEpisode(series, episode));
     }
 
     [Fact]
@@ -117,7 +120,7 @@ public class ReleaseQueriesTests
         var episode = new SonarrEpisode { SeasonNumber = 1, EpisodeNumber = 3, AbsoluteEpisodeNumber = 3 };
 
         Assert.Equal(
-            [("tvsearch", "Severance", (int?)1, (int?)3), ("search", "Scissione S01E03", null, null)],
+            [("tvsearch", "Severance", (int?)1, (int?)3), ("tvsearch", "Severance", null, null), ("search", "Scissione S01E03", null, null)],
             ReleaseQueries.ForEpisode(series, episode));
     }
 
@@ -161,9 +164,10 @@ public class ReleaseQueriesTests
 
         Assert.Equal(ReleaseQueries.MaxQueries, queries.Count);
         Assert.Equal(("tvsearch", "Show One", 1, null), queries[0]);
-        Assert.Equal("show one", queries[1].Query);
-        Assert.Equal("Alt 0", queries[2].Query);
-        Assert.Equal(queries.Count, queries.Select(q => (q.Type, q.Query.ToLowerInvariant())).Distinct().Count());
+        Assert.Equal(("tvsearch", "Show One", null, null), queries[1]);
+        Assert.Equal("show one", queries[2].Query);
+        Assert.Equal("Alt 0", queries[3].Query);
+        Assert.Equal(queries.Count, queries.Select(q => (q.Type, q.Query.ToLowerInvariant(), q.Season)).Distinct().Count());
 
         var movie = new RadarrMovie { Title = "A  B", Year = 2000, OriginalTitle = "a b 2000" };
         Assert.Single(ReleaseQueries.ForMovie(movie));

@@ -2,7 +2,7 @@ namespace Jellyfin.Plugin.WonderFlixWatchParty.Home;
 
 /// <summary>
 /// Una ricerca su Prowlarr, sempre per titolo (mai per id). <paramref name="Type"/> è "search", "tvsearch" o "movie".
-/// <paramref name="Season"/> ed <paramref name="Episode"/> si mandano solo se ci sono.
+/// <paramref name="Season"/> ed <paramref name="Episode"/> si mandano solo se ci sono, e Prowlarr li legge solo con "tvsearch".
 /// </summary>
 public sealed record ProwlarrQuery(
     string Type,

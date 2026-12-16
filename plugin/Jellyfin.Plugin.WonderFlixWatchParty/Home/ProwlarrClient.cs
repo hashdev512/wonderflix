@@ -20,19 +20,23 @@ public sealed class ProwlarrClient(
 
     public async Task<IReadOnlyList<ProwlarrRelease>> SearchAsync(ProwlarrQuery query, CancellationToken cancellationToken)
     {
-        var path = new StringBuilder("search?type=")
-            .Append(Uri.EscapeDataString(query.Type))
-            .Append("&query=")
-            .Append(Uri.EscapeDataString(query.Query));
+        // Stagione ed episodio vanno dentro la query: "season" e "ep" come parametri Prowlarr li ignora senza dirlo
+        // (NewznabRequest.QueryToParams).
+        var text = new StringBuilder(query.Query);
         if (query.Season is { } season)
         {
-            path.Append("&season=").Append(season.ToString(CultureInfo.InvariantCulture));
+            text.Append(CultureInfo.InvariantCulture, $"{{Season:{season}}}");
         }
 
         if (query.Episode is { } episode)
         {
-            path.Append("&ep=").Append(episode.ToString(CultureInfo.InvariantCulture));
+            text.Append(CultureInfo.InvariantCulture, $"{{Episode:{episode}}}");
         }
+
+        var path = new StringBuilder("search?type=")
+            .Append(Uri.EscapeDataString(query.Type))
+            .Append("&query=")
+            .Append(Uri.EscapeDataString(text.ToString()));
 
         foreach (var id in query.IndexerIds)
         {

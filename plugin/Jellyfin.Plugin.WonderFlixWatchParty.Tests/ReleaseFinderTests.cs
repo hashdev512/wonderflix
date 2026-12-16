@@ -137,12 +137,12 @@ public class ReleaseFinderTests
             AlternateTitles = [new SonarrAlternateTitle { Title = "Alt", SceneSeasonNumber = -1 }],
         });
 
-        // Due query rispondono con le stesse release; lo stesso guid su un altro indexer resta.
+        // Tutte le query rispondono con le stesse release; lo stesso guid su un altro indexer resta.
         _prowlarr.Search = _ => Task.FromResult<IReadOnlyList<ProwlarrRelease>>([Found(11, "a"), Found(11, "a"), Found(12, "a")]);
 
         var result = await Finder().SearchAsync(Season, SearchEngine.Prowlarr, CancellationToken.None);
 
-        Assert.Equal(2, _prowlarr.SearchCalls.Count);
+        Assert.Equal(3, _prowlarr.SearchCalls.Count);
         Assert.Equal([1, 2], result.Releases.Select(r => r!.IndexerId).Order());
         Assert.Equal(2, _arr.ParseCalls.Count);
     }
@@ -176,7 +176,7 @@ public class ReleaseFinderTests
             Title = "Show",
             AlternateTitles = [new SonarrAlternateTitle { Title = "Alt", SceneSeasonNumber = -1 }],
         });
-        _prowlarr.Search = q => q.Query == "Show"
+        _prowlarr.Search = q => q.Query == "Show" && q.Season is null
             ? Task.FromException<IReadOnlyList<ProwlarrRelease>>(new ArrException(ArrError.Unreachable))
             : Task.FromResult<IReadOnlyList<ProwlarrRelease>>([Found(11, "a")]);
 
@@ -314,7 +314,8 @@ public class ReleaseFinderTests
         await Finder().SearchAsync(Season, SearchEngine.Prowlarr, CancellationToken.None);
 
         // Gli indexer con le stesse categorie viaggiano insieme: 11 e 13 con 5070, 12 con le sue 5000.
-        Assert.Equal(2, _prowlarr.SearchCalls.Count);
+        // Due query per gruppo: con la stagione e senza.
+        Assert.Equal(4, _prowlarr.SearchCalls.Count);
         Assert.Contains(_prowlarr.SearchCalls, c => c.IndexerIds.Order().SequenceEqual([11, 13]) && c.Categories.SequenceEqual([5070]));
         Assert.Contains(_prowlarr.SearchCalls, c => c.IndexerIds.SequenceEqual([12]) && c.Categories.SequenceEqual([5000]));
     }
@@ -326,7 +327,8 @@ public class ReleaseFinderTests
 
         await Finder().SearchAsync(Season, SearchEngine.Prowlarr, CancellationToken.None);
 
-        Assert.Equal([5000, 5070], Assert.Single(_prowlarr.SearchCalls).Categories);
+        Assert.Equal(2, _prowlarr.SearchCalls.Count);
+        Assert.All(_prowlarr.SearchCalls, c => Assert.Equal([5000, 5070], c.Categories));
     }
 
     [Fact]
@@ -345,7 +347,7 @@ public class ReleaseFinderTests
 
         Assert.Equal([4], _arr.EpisodeByIdCalls);
         Assert.Equal([5], _arr.SeriesByIdCalls);
-        Assert.Equal(2, Assert.Single(_prowlarr.SearchCalls).Episode);
+        Assert.Equal([2, null], _prowlarr.SearchCalls.Select(c => c.Episode));
         Assert.Single(result.Releases);
         Assert.Empty(result.WrongTitle);
     }

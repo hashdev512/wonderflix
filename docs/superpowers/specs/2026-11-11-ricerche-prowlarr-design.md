@@ -50,7 +50,9 @@ Prova fatta sul seedbox (Slime S02): Prowlarr diretto con i titoli della serie e
   arriva, i `*.usbx.me` tagliano a 300 s).
 - **Prowlarr non configurato → si comporta come oggi** (`GET /release`). Così il rilascio non rompe niente finché la
   chiave non è inserita.
-- API: `GET /api/v1/search?query=…&type=search|tvsearch|movie[&season=N][&ep=E]&indexerIds=…&categories=…`.
+- API: `GET /api/v1/search?query=…&type=search|tvsearch|movie&indexerIds=…&categories=…`. Stagione ed episodio vanno **dentro
+  la query** (`Titolo{Season:2}{Episode:1}`, solo con `tvsearch`): come parametri `season` ed `ep` Prowlarr li ignora senza dirlo
+  (corretto il 2026-12-16; fino alla 1.32.1 si cercava il solo titolo).
 
 ### 2. Quali indexer
 - Verificato il 2026-11-11: tutti gli indexer di Sonarr e Radarr vengono da Prowlarr (Torznab), nessuno ha tag;
@@ -70,7 +72,10 @@ Prova fatta sul seedbox (Slime S02): Prowlarr diretto con i titoli della serie e
   titoli di quella stagione).
 - **Film**: `movie` con titolo (+ anno), più i titoli alternativi di Radarr: *(mia scelta)* originale, inglese e
   italiano, deduplicati senza badare a maiuscole.
-- *(mia scelta)* Al massimo 8 query per ricerca; per le serie si tengono prima il titolo principale e quelli della
+- **Serie, anche il solo titolo** (2026-12-16): `tvsearch` due volte, con i numeri e senza. Misurato su 10 serie seguite, release
+  giuste per un episodio: 190 col solo titolo, 292 con i numeri (ma 84 di prima perse, tra cui i pack e "Season 1" di
+  Nyaa), 376 con tutte e due. Costa una query in più per gruppo di indexer.
+- *(mia scelta)* Al massimo 9 query per ricerca (8 fino al 2026-12-16); per le serie si tengono prima il titolo principale e quelli della
   stagione, poi i generali.
 - Release deduplicate per indexer + guid.
 

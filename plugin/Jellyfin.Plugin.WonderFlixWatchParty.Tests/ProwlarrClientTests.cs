@@ -22,7 +22,7 @@ public class ProwlarrClientTests
         var seen = Assert.Single(_http.Requests);
         Assert.Equal(HttpMethod.Get, seen.Method);
         Assert.Equal(
-            "https://arr.example/prowlarr/api/v1/search?type=tvsearch&query=Slime&season=2"
+            "https://arr.example/prowlarr/api/v1/search?type=tvsearch&query=Slime%7BSeason%3A2%7D"
             + "&indexerIds=8&indexerIds=11&categories=5070&categories=5000",
             seen.Uri.OriginalString);
         Assert.Equal("prowlarr-key", seen.ApiKey);
@@ -34,10 +34,10 @@ public class ProwlarrClientTests
     {
         _http.Respond = (_, _) => Task.FromResult(FakeSeerrHttp.Json(HttpStatusCode.OK, "[]"));
 
-        await Client().SearchAsync(new("search", "Tensei & Co", null, 3, [], []), CancellationToken.None);
+        await Client().SearchAsync(new("tvsearch", "Tensei & Co", 2, 3, [], []), CancellationToken.None);
 
         Assert.Equal(
-            "https://arr.example/prowlarr/api/v1/search?type=search&query=Tensei%20%26%20Co&ep=3",
+            "https://arr.example/prowlarr/api/v1/search?type=tvsearch&query=Tensei%20%26%20Co%7BSeason%3A2%7D%7BEpisode%3A3%7D",
             Assert.Single(_http.Requests).Uri.OriginalString);
     }
 

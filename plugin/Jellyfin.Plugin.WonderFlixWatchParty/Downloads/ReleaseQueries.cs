@@ -7,12 +7,12 @@ namespace Jellyfin.Plugin.WonderFlixWatchParty.Downloads;
 public static class ReleaseQueries
 {
     /// <summary>Al massimo così tante query Prowlarr per ricerca.</summary>
-    public const int MaxQueries = 8;
+    public const int MaxQueries = 9;
 
-    /// <summary>Stagione: il titolo con la stagione, poi i titoli alternativi di quella stagione, poi quelli generali.</summary>
+    /// <summary>Stagione: il titolo con la stagione e da solo (<see cref="Main"/>), poi i titoli alternativi di quella stagione, poi quelli generali.</summary>
     public static IReadOnlyList<(string Type, string Query, int? Season, int? Episode)> ForSeason(SonarrSeries series, int season)
     {
-        var all = new List<(string Type, string Query, int? Season, int? Episode)> { ("tvsearch", series.Title ?? string.Empty, season, null) };
+        var all = Main(series.Title ?? string.Empty, season, null);
         var alts = Alternates(series);
         all.AddRange(alts.Where(a => a.SceneSeasonNumber == season).Select(Search));
         all.AddRange(alts.Where(a => a.SceneSeasonNumber == -1 || a.SeasonNumber == -1).Select(Search));
@@ -20,13 +20,13 @@ public static class ReleaseQueries
     }
 
     /// <summary>
-    /// Episodio: tvsearch; per gli anime anche il titolo con il numero assoluto, e i titoli della stagione scene con il numero
+    /// Episodio: il titolo con stagione ed episodio e da solo (<see cref="Main"/>); per gli anime anche il titolo con il numero assoluto, e i titoli della stagione scene con il numero
     /// scene. Poi i titoli generali (per esempio quello italiano) con SxxEyy, e per gli anime con il numero assoluto.
     /// </summary>
     public static IReadOnlyList<(string Type, string Query, int? Season, int? Episode)> ForEpisode(SonarrSeries series, SonarrEpisode episode)
     {
         var title = series.Title ?? string.Empty;
-        var all = new List<(string Type, string Query, int? Season, int? Episode)> { ("tvsearch", title, episode.SeasonNumber, episode.EpisodeNumber) };
+        var all = Main(title, episode.SeasonNumber, episode.EpisodeNumber);
         var anime = series.SeriesType == "anime";
         var alts = Alternates(series);
         if (anime)
@@ -71,6 +71,11 @@ public static class ReleaseQueries
 
         return Finish(all);
     }
+
+    // Servono tutte e due: col solo titolo gli indexer danno al massimo 100 release di tutte le stagioni, con i numeri
+    // ("Titolo S02E01") si perdono i pack e i nomi scritti in altro modo ("Season 2").
+    private static List<(string Type, string Query, int? Season, int? Episode)> Main(string title, int season, int? episode) =>
+        [("tvsearch", title, season, episode), ("tvsearch", title, null, null)];
 
     private static List<SonarrAlternateTitle> Alternates(SonarrSeries series) => (series.AlternateTitles ?? []).OfType<SonarrAlternateTitle>().ToList();
 
