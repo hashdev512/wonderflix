@@ -20,6 +20,8 @@ public sealed class DownloadBookTests
         Assert.Null(entry.RefusedReleases);
         Assert.Null(entry.Stopgap);
         Assert.False(entry.Snoozed);
+        Assert.False(entry.MissedByPack);
+        Assert.Equal(0, System.Text.Json.JsonSerializer.Deserialize<DownloadSummary>("""{"Found":5,"MinScore":50}""")!.Excluded);
     }
 
     [Fact]
@@ -98,6 +100,8 @@ public sealed class DownloadBookTests
             ManualImportPending = true,
             ProfileId = 4,
             RuntimeMinutes = 45,
+            MissedByPack = true,
+            Summary = new DownloadSummary { Found = 5, Excluded = 2 },
         });
         book.AddChoice(new DownloadChoice
         {

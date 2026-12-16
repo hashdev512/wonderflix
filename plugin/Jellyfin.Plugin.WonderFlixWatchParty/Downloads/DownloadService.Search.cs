@@ -54,6 +54,9 @@ public sealed partial class DownloadService
     // Solo sotto _lock, solo in memoria. Le durate in secondi delle ultime TypicalWindow ricerche automatiche.
     private readonly List<double> _autoDurations = [];
 
+    // Solo sotto _lock, solo in memoria. Gli upgrade la cui ultima ricerca ha trovato un 404 sul titolo (RemoveGone).
+    private readonly HashSet<string> _titleGone = [];
+
     // Solo sotto _lock. Il giro si è fermato per una ricerca dell'admin: alla fine dell'ultima si chiede un giro (Nudge).
     private bool _heldForManual;
 
@@ -332,6 +335,12 @@ public sealed partial class DownloadService
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            if (ex is ArrException { TitleGone: true } && RemoveGone(item.Key))
+            {
+                logger.LogInformation("Download automatici: {Key} non c'è più in {Kind}, non si segue più", item.Key, item.Service);
+                return false;
+            }
+
             logger.LogWarning("Download automatici: ricerca di {Key} su {Kind} non riuscita ({Error})", item.Key, item.Service, ErrorOf(ex));
 
             // Una stagione troppo lunga per la ricerca di Sonarr non finirebbe mai: un episodio alla volta ci sta. Un upgrade resta com'è.
@@ -350,6 +359,11 @@ public sealed partial class DownloadService
                 entry.NextSearchAt = now + (ex is not ArrException { TimedOut: true } ? CycleInterval : item.Upgrade ? DownloadSchedule.TimedOutUpgradePace : DownloadSchedule.TimedOutPace);
             });
             return false;
+        }
+
+        lock (_lock)
+        {
+            _titleGone.Remove(item.Key);
         }
 
         var releases = found.Releases;
@@ -448,9 +462,10 @@ public sealed partial class DownloadService
         }
 
         bool? grabbed;
+        string? refusal;
         try
         {
-            grabbed = await GrabChoicesAsync(item, attempts, profile, cancellationToken).ConfigureAwait(false);
+            (grabbed, refusal) = await GrabChoicesAsync(item, attempts, profile, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -472,7 +487,7 @@ public sealed partial class DownloadService
         }
         else
         {
-            NothingValid();
+            NothingValid(attempts.Count, refusal);
         }
 
         return false;
@@ -501,7 +516,8 @@ public sealed partial class DownloadService
             return item.Upgrade && !IsUpgrade(choice, item, profile) ? null : false;
         }
 
-        void NothingValid()
+        // refused e reason: le release rifiutate per regola dal push e il primo motivo.
+        void NothingValid(int refused = 0, string? reason = null)
         {
             if (!item.Upgrade)
             {
@@ -510,7 +526,7 @@ public sealed partial class DownloadService
 
             // Il riassunto (anche di una stagione, col suo pack 720p), ma non per un upgrade che non conviene.
             var count = releases.Count(r => !string.IsNullOrEmpty(r?.Guid));
-            Update(item.Key, (entry, now) => NothingChosen(entry, item.Upgrade ? null : rule, thresholds.MinScore, count, now));
+            Update(item.Key, (entry, now) => NothingChosen(entry, item.Upgrade ? null : rule, thresholds.MinScore, count, now, refused, reason));
         }
 
         // "Trovato poco" nel giro è solo una riga di log (spec ricerche-prowlarr §7).
@@ -523,13 +539,23 @@ public sealed partial class DownloadService
         }
     }
 
+    // Un upgrade di Sonarr non passa dai titoli mancanti (IsDue): tolto da Sonarr si cercherebbe a ogni giro per sempre. Esce al
+    // secondo 404 senza una ricerca riuscita in mezzo: il primo può essere del proxy davanti a Sonarr/Radarr. Le altre voci le toglie Apply.
+    private bool RemoveGone(string key)
+    {
+        lock (_lock)
+        {
+            return Book.Get(key)?.State == DownloadStates.UpgradeWatch && !_titleGone.Add(key) && _titleGone.Remove(key) && Book.Remove(key);
+        }
+    }
+
     // Solo sotto _lock. Si ricorda la release rifiutata dal client (al massimo 20, via le più vecchie): la ricerca dopo ne sceglie un'altra.
     private static void RememberRefused(DownloadEntry entry, string guid, int indexerId) =>
         entry.RefusedReleases = [.. (entry.RefusedReleases ?? []).Append(DownloadRule.ReleaseId(guid, indexerId)).TakeLast(MaxRefusedReleases)];
 
     // Il grab delle scelte del giro, una dopo l'altra finché il push le rifiuta per regola. True se ha scaricato, false se il
-    // client l'ha rifiutata o il grab non è riuscito, null se il push le ha rifiutate tutte per regola.
-    private async Task<bool?> GrabChoicesAsync(
+    // client l'ha rifiutata o il grab non è riuscito, null se il push le ha rifiutate tutte per regola (con il primo motivo).
+    private async Task<(bool? Grabbed, string? Refusal)> GrabChoicesAsync(
         SearchItem item, IReadOnlyList<(ArrRelease Release, bool ForceImport)> attempts, ArrQualityProfile? profile, CancellationToken cancellationToken)
     {
         string? firstReason = null;
@@ -544,14 +570,14 @@ public sealed partial class DownloadService
             {
                 logger.LogWarning("Download automatici: {Key}, {Kind} ha avuto la scelta rifiutata dal client ({Error}, stato {Status})", item.Key, item.Service, ErrorOf(ex), ex.Status);
                 ClientRefused(choice);
-                return false;
+                return (false, null);
             }
             catch (QbitException ex) when (ex.Error == QbitError.Refused && !cancellationToken.IsCancellationRequested)
             {
                 // qBittorrent ha risposto "Fails." (di solito il torrent c'è già): come un rifiuto del client.
                 logger.LogWarning("Download automatici: {Key}, qBittorrent ha rifiutato la scelta", item.Key);
                 ClientRefused(choice);
-                return false;
+                return (false, null);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -564,7 +590,7 @@ public sealed partial class DownloadService
                     entry.Reason = DownloadReasons.SearchFailed;
                     entry.NextSearchAt = now + CycleInterval;
                 });
-                return false;
+                return (false, null);
             }
 
             if (result.Kind == GrabKind.RuleRefused)
@@ -578,7 +604,7 @@ public sealed partial class DownloadService
             {
                 logger.LogWarning("Download automatici: {Key}, {Kind} ha avuto la scelta rifiutata dal client", item.Key, item.Service);
                 ClientRefused(choice);
-                return false;
+                return (false, null);
             }
 
             logger.LogInformation("Download automatici: {Key} scaricato da {Kind}", item.Key, item.Service);
@@ -602,12 +628,12 @@ public sealed partial class DownloadService
                 store.Save(Book);
             }
 
-            return true;
+            return (true, null);
         }
 
         // Il motivo è di Sonarr/Radarr, mai il titolo.
         logger.LogInformation("Download automatici: {Key}, {Kind} ha rifiutato per regola {Count} release ({Reason})", item.Key, item.Service, attempts.Count, firstReason);
-        return null;
+        return (null, firstReason);
 
         void ClientRefused(ArrRelease choice) => Update(item.Key, (entry, now) =>
         {
@@ -642,8 +668,8 @@ public sealed partial class DownloadService
         }
     }
 
-    // Solo sotto _lock (spec T §5.5).
-    private static void NothingChosen(DownloadEntry entry, RuleResult? rule, int minScore, int found, DateTimeOffset now)
+    // Solo sotto _lock (spec T §5.5). Le release rifiutate dal push (refused, con il primo motivo) contano come rifiutate da Sonarr/Radarr.
+    private static void NothingChosen(DownloadEntry entry, RuleResult? rule, int minScore, int found, DateTimeOffset now, int refused, string? refusal)
     {
         var belowMinScore = rule?.BelowMinScore == true;
         entry.LastSearchAt = now;
@@ -658,6 +684,8 @@ public sealed partial class DownloadService
         if (rule is not null)
         {
             entry.Summary = DownloadRule.Summarize(rule, found, minScore);
+            entry.Summary.ArrRejected += refused;
+            entry.Summary.TopRejection ??= refusal;
         }
 
         if (entry.Snoozed && !belowMinScore)
@@ -710,6 +738,8 @@ public sealed partial class DownloadService
         entry.Reason = null;
         entry.Snoozed = false;
         entry.Summary = null;
+        entry.MissedByPack = false;
+        entry.PackDiscarded = false;
         entry.LastSearchAt = now;
         entry.MetadataSince = null;
         entry.PreviousScore = upgrade ? entry.CurrentScore : null;

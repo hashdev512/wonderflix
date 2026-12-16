@@ -293,8 +293,21 @@ public sealed class ReleaseFinder(IArrClient arr, IProwlarrClient? prowlarr, IAr
             SearchEngine.Prowlarr);
     }
 
-    // Le query per titolo, e se la serie è un anime (per le categorie degli indexer).
+    // Le query del titolo. Un 404 qui (e solo qui) vuol dire che Radarr/Sonarr non hanno più il titolo: TitleGone.
     private async Task<(IReadOnlyList<(string Type, string Query, int? Season, int? Episode)> Queries, bool Anime)> QueriesAsync(DownloadKey key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadQueriesAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ArrException ex) when (ex.Status == 404)
+        {
+            throw new ArrException(ex.Error, ex, ex.Status) { TitleGone = true };
+        }
+    }
+
+    // Le query per titolo, e se la serie è un anime (per le categorie degli indexer).
+    private async Task<(IReadOnlyList<(string Type, string Query, int? Season, int? Episode)> Queries, bool Anime)> ReadQueriesAsync(DownloadKey key, CancellationToken cancellationToken)
     {
         if (key.Kind == DownloadKinds.Movie)
         {

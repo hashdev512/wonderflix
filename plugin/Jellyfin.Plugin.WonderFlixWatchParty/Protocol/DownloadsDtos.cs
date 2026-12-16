@@ -47,7 +47,8 @@ public sealed record DownloadItemDto(
     [property: JsonPropertyName("ExternalSearchUrl")][property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ExternalSearchUrl = null,
     [property: JsonPropertyName("SeriesId")][property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? SeriesId = null,
     [property: JsonPropertyName("CanRush")] bool CanRush = false,
-    [property: JsonPropertyName("Rush")] bool Rush = false);
+    [property: JsonPropertyName("Rush")] bool Rush = false,
+    [property: JsonPropertyName("MissedByPack")] bool MissedByPack = false);
 
 /// <summary>L'avanzamento di un download dalla coda di Radarr/Sonarr; Status è il codice della coda, in minuscolo come arriva ("downloading", "queued", "paused", ...), o "metadata" se il torrent è fermo sul recupero dei metadati: allora Since è da quando.</summary>
 public sealed record DownloadProgressDto(
@@ -66,7 +67,8 @@ public sealed record DownloadSummaryDto(
     [property: JsonPropertyName("ArrRejected")] int ArrRejected,
     [property: JsonPropertyName("TopRejection")][property: JsonIgnore(Condition = JsonIgnoreCondition.Never)]  string? TopRejection,
     [property: JsonPropertyName("StopgapAvailable")] bool StopgapAvailable,
-    [property: JsonPropertyName("StopgapKind")][property: JsonIgnore(Condition = JsonIgnoreCondition.Never)]  string? StopgapKind);
+    [property: JsonPropertyName("StopgapKind")][property: JsonIgnore(Condition = JsonIgnoreCondition.Never)]  string? StopgapKind,
+    [property: JsonPropertyName("Excluded")] int Excluded);
 
 /// <summary>Un titolo da ripassare con il file di adesso (spec T §6).</summary>
 public sealed record ReviewItemDto(

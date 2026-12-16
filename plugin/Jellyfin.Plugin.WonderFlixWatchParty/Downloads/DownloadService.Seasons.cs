@@ -192,6 +192,16 @@ public sealed partial class DownloadService
         };
     }
 
+    // Solo sotto _lock, prima di BackToWaiting. Il pack è arrivato solo in parte: degli episodi che prometteva ne manca ancora
+    // qualcuno ma non tutti. GroupSeasons toglie dai mancanti solo episodi che il pack non aveva. EpisodeNumbers può averne che non
+    // erano mancanti (il pack intero dell'admin): senza nessun file, o con file che c'erano già (PreviousScore), non si può dire.
+    // EpisodeNumbers resta anche dopo un pack fallito: il download finito è il pack solo con la scelta ancora lì (CurrentScore).
+    private static bool PackMissedSome(DownloadEntry entry, ArrView view) =>
+        entry is { Kind: DownloadKinds.Season, PreviousScore: null, EpisodeNumbers: { Count: > 0 } numbers }
+        && (entry.CurrentScore is not null || entry.PackDiscarded)
+        && view.Seasons?.GetValueOrDefault(entry.Key) is { NoFiles: false, Missing: { Count: > 0 } missing }
+        && !numbers.All(missing.Contains);
+
     // Il pack non conviene: la voce di stagione esce e ogni episodio mancante ha la sua, da cercare subito (decisione 6).
     // Con la precedenza (RushAt) la passa agli episodi e ferma il giro: ne riparte uno che li comprende, che l'elenco di questo non ha.
     private void Split(SearchItem item)
@@ -211,6 +221,7 @@ public sealed partial class DownloadService
             foreach (var episode in item.SplitInto ?? [])
             {
                 var created = Book.Get(episode.Key) ?? Create(episode, now);
+                created.MissedByPack |= entry.MissedByPack;
                 if (rushAt is not null && CanRush(created))
                 {
                     (created.RushAt, created.NextSearchAt) = (rushAt, now);

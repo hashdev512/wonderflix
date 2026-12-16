@@ -132,6 +132,12 @@ public sealed class DownloadEntry
 
     /// <summary>Il torrent messo da noi direttamente in qBittorrent (hash minuscolo): il giro lo importa per cartella quando finisce. Null senza.</summary>
     public string? DirectHash { get; set; }
+
+    /// <summary>Il pack della stagione è arrivato senza questi episodi; torna false quando la voce scarica.</summary>
+    public bool MissedByPack { get; set; }
+
+    /// <summary>Solo stagioni: l'admin ha scartato il pack; il giro dopo guarda se prima aveva portato qualche episodio (<see cref="MissedByPack"/>).</summary>
+    public bool PackDiscarded { get; set; }
 }
 
 /// <summary>Il tipo di tappabuchi di una voce (<c>DownloadEntry.Stopgap</c>).</summary>
@@ -161,10 +167,10 @@ public sealed class DownloadSummary
     /// <summary>Quante release erano sotto il peso minimo.</summary>
     public int TooSmall { get; set; }
 
-    /// <summary>Quante release ha rifiutato Radarr/Sonarr.</summary>
+    /// <summary>Quante release ha rifiutato Radarr/Sonarr, nella ricerca o al push.</summary>
     public int ArrRejected { get; set; }
 
-    /// <summary>Il rifiuto di Radarr/Sonarr più frequente (testo com'è).</summary>
+    /// <summary>Il rifiuto di Radarr/Sonarr più frequente (testo com'è), o il primo del push se la ricerca non ne ha.</summary>
     public string? TopRejection { get; set; }
 
     /// <summary>C'è un tappabuchi da proporre (vedi <see cref="DownloadEntry.Stopgap"/>).</summary>
@@ -172,6 +178,9 @@ public sealed class DownloadSummary
 
     /// <summary>Il tipo del tappabuchi proposto (<see cref="DownloadStopgaps"/>), null se non c'è.</summary>
     public string? StopgapKind { get; set; }
+
+    /// <summary>Quante release hanno scartato i controlli di WonderFlix (<see cref="ReleaseChecks"/>); 0 nei file vecchi.</summary>
+    public int Excluded { get; set; }
 }
 
 /// <summary>Una scelta fatta (spec T §3): i campi della release sono piatti, come in <c>DownloadChoiceDto</c>.</summary>

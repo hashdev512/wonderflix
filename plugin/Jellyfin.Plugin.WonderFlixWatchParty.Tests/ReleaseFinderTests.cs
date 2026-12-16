@@ -199,6 +199,69 @@ public class ReleaseFinderTests
         Assert.Equal(ArrError.Unauthorized, error.Error);
     }
 
+    private static Task<T> NotFound<T>() => Task.FromException<T>(new ArrException(ArrError.Unreachable, status: 404));
+
+    [Theory]
+    [InlineData("movie:3")]
+    [InlineData("episode:4")]
+    [InlineData("season:5:1")]
+    public async Task A404OfTheTitleIsTitleGone(string text)
+    {
+        SeasonSetup();
+        _arr.MovieById = _ => NotFound<RadarrMovie>();
+        _arr.EpisodeById = _ => NotFound<SonarrEpisode>();
+        _arr.SeriesById = _ => NotFound<SonarrSeries>();
+        Assert.True(DownloadKey.TryParse(text, out var key));
+
+        var error = await Assert.ThrowsAsync<ArrException>(() => Finder().SearchAsync(key, SearchEngine.Prowlarr, CancellationToken.None));
+
+        Assert.Equal((true, ArrError.Unreachable, (int?)404), (error.TitleGone, error.Error, error.Status));
+        Assert.IsType<ArrException>(error.InnerException);
+        Assert.Empty(_prowlarr.SearchCalls);
+    }
+
+    [Fact]
+    public async Task TheSeriesOfAnEpisodeGoneIsTitleGone()
+    {
+        SeasonSetup();
+        _arr.EpisodeById = _ => Task.FromResult(new SonarrEpisode { Id = 4, SeriesId = 5, SeasonNumber = 1, EpisodeNumber = 2 });
+        _arr.SeriesById = _ => NotFound<SonarrSeries>();
+
+        var error = await Assert.ThrowsAsync<ArrException>(() => Finder().SearchAsync(new DownloadKey(DownloadKinds.Episode, 4, 0), SearchEngine.Prowlarr, CancellationToken.None));
+
+        Assert.True(error.TitleGone);
+    }
+
+    [Theory]
+    [InlineData("title")] // il titolo risponde, ma con un altro errore
+    [InlineData("prowlarr")]
+    [InlineData("indexers")]
+    [InlineData("parse")]
+    public async Task AnyOtherFailureIsNotTitleGone(string where)
+    {
+        SeasonSetup();
+        _prowlarr.Search = _ => Task.FromResult<IReadOnlyList<ProwlarrRelease>>([Found(11, "a")]);
+        switch (where)
+        {
+            case "title":
+                _arr.SeriesById = _ => Task.FromException<SonarrSeries>(new ArrException(ArrError.Unreachable, status: 503));
+                break;
+            case "prowlarr":
+                _prowlarr.Search = _ => NotFound<IReadOnlyList<ProwlarrRelease>>();
+                break;
+            case "indexers":
+                _arr.Indexers = _ => NotFound<IReadOnlyList<ArrIndexer?>>();
+                break;
+            default:
+                _arr.Parse = (_, _) => NotFound<ArrParse>();
+                break;
+        }
+
+        var error = await Assert.ThrowsAsync<ArrException>(() => Finder().SearchAsync(Season, SearchEngine.Prowlarr, CancellationToken.None));
+
+        Assert.False(error.TitleGone);
+    }
+
     [Fact]
     public async Task OneFailedParseIsSkipped()
     {

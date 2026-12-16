@@ -30,6 +30,9 @@ public sealed class ArrException : Exception
 
     /// <summary>Nessuna risposta entro l'attesa massima: Radarr/Sonarr possono stare ancora lavorando.</summary>
     public bool TimedOut { get; init; }
+
+    /// <summary>Un 404 leggendo proprio il titolo (film, episodio o serie): in Radarr/Sonarr non c'è più. Mai per un 404 di altre chiamate.</summary>
+    public bool TitleGone { get; init; }
 }
 
 /// <summary>I codici di "Error" nelle risposte di Upcoming (spec M §7.4; decisione 1 del piano 19a).</summary>

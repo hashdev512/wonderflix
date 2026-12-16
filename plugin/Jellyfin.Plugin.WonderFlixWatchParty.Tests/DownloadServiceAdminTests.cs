@@ -829,12 +829,15 @@ public sealed class DownloadServiceAdminTests : IDisposable
         {
             e.Snoozed = true;
             e.BlockedMessage = "vecchio messaggio";
-            e.Summary = new DownloadSummary { Found = 4, BestScore = 20, MinScore = 50, TooSmall = 1, ArrRejected = 2, TopRejection = "Not an upgrade", StopgapAvailable = true, StopgapKind = DownloadStopgaps.Quality };
+            e.Summary = new DownloadSummary { Found = 4, BestScore = 20, MinScore = 50, TooSmall = 1, ArrRejected = 2, TopRejection = "Not an upgrade", StopgapAvailable = true, StopgapKind = DownloadStopgaps.Quality, Excluded = 3 };
+            e.MissedByPack = true;
         });
 
         var item = Assert.Single((await _service.OverviewAsync(CancellationToken.None)).Waiting);
 
         Assert.True(item.Snoozed);
+        Assert.True(item.MissedByPack);
+        Assert.Equal(3, item.Summary!.Excluded);
         Assert.Equal(["GrabBest", "Pick", "SearchNow", "Snooze"], item.Actions);
         Assert.Equal(DownloadStopgaps.Quality, item.Summary!.StopgapKind);
         Assert.Equal((4, (int?)20, 50, 1, 2, "Not an upgrade", true), (item.Summary!.Found, item.Summary.BestScore, item.Summary.MinScore, item.Summary.TooSmall, item.Summary.ArrRejected, item.Summary.TopRejection, item.Summary.StopgapAvailable));
@@ -843,6 +846,8 @@ public sealed class DownloadServiceAdminTests : IDisposable
         Assert.Contains("\"Actions\"", json);
         Assert.Contains("\"Summary\"", json);
         Assert.Contains("\"BlockedMessage\":null", json);
+        Assert.Contains("\"MissedByPack\":true", json);
+        Assert.Contains("\"Excluded\":3", json);
     }
 
     private const string External = "https://t.example/?q={query}";

@@ -482,6 +482,31 @@ public class DownloadRuleTests
     }
 
     [Fact]
+    public void SummarizeCountsTheReleasesExcludedByTheChecks()
+    {
+        var checks = Banning("cam") with
+        {
+            Blocklist = [new ArrBlocklistItem { SourceTitle = "Film bloccato" }],
+            MinSeeders = new Dictionary<int, int> { [1] = 5 },
+        };
+        var unwanted = Prowlarr(Release("seeders", "WEBDL-1080p", 1080, 5, 90));
+        unwanted.Seeders = 1;
+        var rule = DownloadRule.Choose(
+        [
+            Prowlarr(Release("restricted", "WEBDL-1080p", 1080, 5, 90), "Film CAM"),
+            Prowlarr(Release("blocklisted", "WEBDL-1080p", 1080, 5, 90), "Film bloccato"),
+            unwanted,
+            Release("arr", "WEBDL-1080p", 1080, 5, 90, rejections: "Not English"),
+            Release("small", "WEBDL-1080p", 1080, 0.1, 90),
+        ], Input(100) with { Checks = checks });
+        Assert.Equal(["Arr", "Blocklisted", "NotWanted", "Restricted", "TooSmall"], rule.Rejected.Select(r => r.Reason).Order(StringComparer.Ordinal));
+
+        var summary = DownloadRule.Summarize(rule, 5, 50);
+
+        Assert.Equal((3, 1, 1), (summary.Excluded, summary.ArrRejected, summary.TooSmall));
+    }
+
+    [Fact]
     public void SeasonPackSkipsRejected()
     {
         var checks = Banning("cam");

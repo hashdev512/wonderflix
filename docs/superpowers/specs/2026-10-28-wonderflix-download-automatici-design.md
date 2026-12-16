@@ -167,7 +167,7 @@ Come è fatto:
 - Il client di download rifiuta la release scelta (Radarr/Sonarr rispondono con un errore 5xx al grab, per esempio il torrent è già in qBittorrent): il titolo va in **"Serve te"** con il motivo `GrabRefused` (un upgrade resta in `UpgradeWatch`, con lo stesso motivo) e si riprova al ritmo lento di §3, non ogni 15 minuti. Dall'app si risolve con "Guarda" (per esempio scegliendo un'altra release).
 - Download fallito (sparito dalla coda senza file, §5.3a): la release è in blocklist e WonderFlix riprende dalla scelta successiva al prossimo giro. Il "riscarica i falliti" di Radarr e Sonarr va spento (§9), altrimenti scelgono loro.
 - Radarr, Sonarr o un indexer non rispondono: il giro salta quel titolo e riprova al successivo; la scheda Download lo mostra.
-- Un titolo eliminato o smesso di monitorare in Radarr/Sonarr esce dal ciclo.
+- Un titolo eliminato o smesso di monitorare in Radarr/Sonarr esce dal ciclo. Un episodio o una stagione che aspetta un upgrade non è tra i mancanti, quindi non si vede sparire da lì: esce quando la ricerca, leggendo il titolo da Sonarr, riceve un 404 per due volte senza una ricerca riuscita in mezzo (il primo può essere del proxy; un 404 di Prowlarr o di un'altra chiamata è una ricerca fallita). Vale con Prowlarr configurato: senza, la ricerca non legge il titolo e un upgrade esce solo alla fine della sua finestra.
 
 ### 5.6 Interruttore
 

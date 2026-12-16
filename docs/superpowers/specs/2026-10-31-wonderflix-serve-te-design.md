@@ -60,6 +60,12 @@ Due varianti, secondo cosa ha dato l'ultima ricerca.
 - **Spiegazione:** "Nessun risultato sugli indexer. Spesso succede perché non è ancora uscito in digitale: continuo a cercare."
 - **Pulsanti:** Cerca ora, **Va bene, aspetto** (consigliato).
 
+**Spiegazioni aggiunte il 2026-12-16** (caso vero: un pack di 8 episodi arrivato senza il secondo, poi due pack rifiutati al push, e l'app non sapeva dire perché):
+- Le release che Radarr/Sonarr rifiutano per regola **al push** contano tra i "rifiutati da Radarr/Sonarr", come quelle rifiutate nella ricerca. Se la ricerca non ha un motivo si mostra il primo del push.
+- Le release scartate dai controlli di WonderFlix (in blocklist, con termini vietati o senza quelli obbligatori, fuori dal profilo, troppo pochi seeders) hanno il loro conto, `Excluded`.
+- Se il pack della stagione è arrivato senza qualche episodio, la voce lo ricorda (`MissedByPack`, §5.2) e l'app può dire che l'episodio mancava nel pack.
+- Il giro prova al massimo 3 release per ricerca: se le altre valide non sono state provate, l'app scrive "nessuno scaricato" invece di "tutti scartati".
+
 ### 4.3 "Va bene, aspetto"
 
 - Toglie il titolo da "Serve te" e lo rimette in "In attesa", con l'etichetta **"senza avvisi"**. L'avviso e la notifica push spariscono, perché la voce non è più `NeedsYou`.
@@ -102,11 +108,13 @@ Dopo ogni ricerca che non sceglie niente (`NothingChosen`) la voce conserva quan
 
 - quanti risultati;
 - il punteggio del miglior candidato sotto il minimo e il minimo usato;
-- quanti scartati per peso e quanti rifiutati da Radarr/Sonarr;
-- il testo del rifiuto più frequente;
+- quanti scartati per peso, quanti rifiutati da Radarr/Sonarr (nella ricerca o al push, quando il push rifiuta per regola tutte quelle provate) e quanti esclusi dai controlli di WonderFlix (`Excluded`, 0 nei file vecchi);
+- il testo del rifiuto più frequente, o il primo del push se la ricerca non ne ha;
 - se esiste uno scarto per peso utilizzabile come tappabuchi.
 
 Il riassunto si toglie quando la voce scarica.
+
+Accanto al riassunto la voce ha `MissedByPack`: il pack della stagione è uscito dalla coda (da solo o con "Scarta") e dei suoi episodi ne manca ancora qualcuno, ma non tutti. Un pack fallito del tutto non conta, e nemmeno uno scelto dall'admin su una stagione che aveva già dei file: non si può sapere che cosa ha portato. Se la stagione si divide, il segno passa ai suoi episodi; si toglie quando la voce scarica di nuovo.
 
 ### 5.3 Release rifiutate dal client
 
@@ -136,6 +144,7 @@ Ogni `DownloadItemDto` aggiunge:
 
 - `Actions`: i pulsanti che valgono per quella voce, come codici (`GrabBest`, `Pick`, `SearchNow`, `Snooze`, `Import`, `Discard`). Li decide il plugin, che conosce lo stato. **(Mia scelta.)** Così un'app nuova con un plugin vecchio vede il campo vuoto e mostra i pulsanti di oggi, e il plugin può cambiare le regole senza aggiornare l'app.
 - `Summary` (§5.2), `BlockedMessage` (§5.4) e `Snoozed`.
+- `MissedByPack` (§5.2) e, dentro `Summary`, `Excluded`: in fondo ai rispettivi DTO. Con un plugin vecchio mancano, e valgono false e 0.
 
 I campi nullable che devono esserci sempre vanno marcati `JsonIgnore(Condition = Never)` (CLAUDE.md).
 

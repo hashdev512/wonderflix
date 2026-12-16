@@ -222,6 +222,7 @@ public static class DownloadRule
             TopRejection = arr.Where(r => r.Detail is not null).GroupBy(r => r.Detail).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault(),
             StopgapAvailable = stopgap.Release is not null,
             StopgapKind = stopgap.Kind,
+            Excluded = rule.Rejected.Count - arr.Count - tooSmall,
         };
     }
 

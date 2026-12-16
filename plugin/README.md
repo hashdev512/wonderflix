@@ -174,6 +174,10 @@ uscite in arrivo.
   l'azione `ExternalSearch` per ultima. Null se il link nelle impostazioni è
   vuoto o senza `{query}`. Il magnet si aggiunge a mano in qBittorrent con
   la categoria di Radarr/Sonarr e la coda lo segue come gli altri;
+  le voci di `Waiting` hanno `MissedByPack` (il pack della stagione è arrivato
+  senza questo episodio) e, in `Summary`, `Excluded` (le release scartate dai
+  controlli di WonderFlix: blocklist, termini vietati, fuori dal profilo),
+  mentre `ArrRejected` conta anche quelle rifiutate per regola al push;
   dalla 1.25.0 la panoramica ha `Progress`, l'avanzamento della coda delle
   ricerche automatiche (`Done` le ricerche fatte da quando la coda non è più
   vuota, solo in memoria; `Remaining` le voci da cercare; `PerHour` il ritmo

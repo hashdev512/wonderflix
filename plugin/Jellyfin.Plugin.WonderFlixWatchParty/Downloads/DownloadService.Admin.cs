@@ -656,6 +656,8 @@ public sealed partial class DownloadService
                     }
                     else
                     {
+                        // Qui non si sa quali episodi mancano ancora: lo guarda Apply.
+                        entry.PackDiscarded = entry is { Kind: DownloadKinds.Season, CurrentScore: not null };
                         BackToWaiting(entry, now);
                     }
 
@@ -1249,7 +1251,7 @@ public sealed partial class DownloadService
         return new(
             e.Key, e.Kind, e.Title, e.PosterUrl, e.State, e.Reason, e.AvailableSince, e.LastSearchAt, e.NextSearchAt,
             DownloadActions.For(e, external),
-            e.Summary is { } s ? new DownloadSummaryDto(s.Found, s.BestScore, s.MinScore, s.TooSmall, s.ArrRejected, s.TopRejection, s.StopgapAvailable, s.StopgapKind) : null,
+            e.Summary is { } s ? new DownloadSummaryDto(s.Found, s.BestScore, s.MinScore, s.TooSmall, s.ArrRejected, s.TopRejection, s.StopgapAvailable, s.StopgapKind, s.Excluded) : null,
             e.Reason == DownloadReasons.ImportBlocked ? e.BlockedMessage : null,
             e.Snoozed,
             null,
@@ -1259,7 +1261,8 @@ public sealed partial class DownloadService
             external,
             e.SeriesId > 0 ? e.SeriesId : null,
             CanRush(e),
-            e.RushAt is not null && CanRush(e));
+            e.RushAt is not null && CanRush(e),
+            e.MissedByPack);
     }
 
     /// <summary>

@@ -751,6 +751,189 @@ public sealed class DownloadServiceSeasonTests : IDisposable
         Assert.Equal(DownloadStates.Waiting, Saved("season:7:2")!.State);
     }
 
+    // Il pack scaricato e visto in coda; al giro dopo è uscito dalla coda e mancano ancora gli episodi dati, con la ricerca che non risponde.
+    private async Task GrabPackThenMiss(params int[] stillMissing)
+    {
+        WholeSeason();
+        _releases = [Pack("pack", 3, 50)];
+        await Cycle();
+        await ImportPackExcept(stillMissing);
+    }
+
+    private async Task ImportPackExcept(params int[] stillMissing)
+    {
+        _time.Advance(DownloadService.CycleInterval);
+        _sonarrQueue = [.. _missing.Select((e, i) => EpisodeQueue(91 + i, e!.Id, 5_000))];
+        await Cycle();
+
+        SearchesFail();
+        foreach (var episode in _missing)
+        {
+            episode!.HasFile = !stillMissing.Contains(episode.EpisodeNumber);
+        }
+
+        _missing = [.. _missing.Where(e => !e!.HasFile)];
+        _time.Advance(DownloadService.CycleInterval);
+        _sonarrQueue = [];
+        await Cycle();
+        Assert.Equal(DownloadStates.Waiting, Saved("season:7:2")!.State);
+    }
+
+    private void SearchesFind(params ArrRelease[] releases) => _arr.Releases = (_, _) => Task.FromResult<IReadOnlyList<ArrRelease?>>(releases);
+
+    [Fact]
+    public async Task APackWithoutAnEpisodeIsRememberedUpToTheEpisode()
+    {
+        await GrabPackThenMiss(2);
+        Assert.Equal(["season:7:2"], SavedKeys());
+        Assert.True(Saved("season:7:2")!.MissedByPack);
+
+        // Il caso vero: altri pack, rifiutati tutti dal push. La stagione si divide e l'episodio sa perché manca.
+        var finder = new FakeReleaseFinder
+        {
+            UsesProwlarr = true,
+            Search = (_, _) => Task.FromResult(new FinderResult([Pack("p2", 1, 50), Pack("p3", 1.2, 50)], [], SearchEngine.Prowlarr)),
+            Grab = (_, _, _) => Task.FromResult(new GrabResult(GrabKind.RuleRefused, "Existing file on disk", null)),
+        };
+        var service = NewService(finder);
+        _time.Advance(DownloadService.CycleInterval);
+        await service.RunCycleAsync(CancellationToken.None);
+
+        Assert.Equal(["p2", "p3"], finder.GrabCalls.Select(c => c.Release.Guid));
+        Assert.Equal(["episode:202"], SavedKeys());
+        Assert.True(Saved("episode:202")!.MissedByPack);
+        var item = Assert.Single((await service.OverviewAsync(CancellationToken.None)).Waiting);
+        Assert.Equal(("episode:202", true), (item.Key, item.MissedByPack));
+
+        // La ricerca dell'episodio, rifiutata anche lei: la spiegazione resta, con i rifiuti.
+        _time.Advance(DownloadService.CycleInterval);
+        await service.RunCycleAsync(CancellationToken.None);
+        var entry = Saved("episode:202")!;
+        Assert.Equal((DownloadStates.NeedsYou, DownloadReasons.NothingFound, true), (entry.State, entry.Reason, entry.MissedByPack));
+        Assert.Equal((2, 2, "Existing file on disk"), (entry.Summary!.Found, entry.Summary.ArrRejected, entry.Summary.TopRejection));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1, 2, 3)]
+    public async Task ADiscardedPackThatArrivedInPartIsRemembered(params int[] stillMissing)
+    {
+        // Sonarr ha importato quello che c'era e tiene il download in coda come bloccato: l'admin preme "Scarta".
+        WholeSeason();
+        _releases = [Pack("pack", 3, 50)];
+        await Cycle();
+        SearchesFail();
+        foreach (var episode in _missing)
+        {
+            episode!.HasFile = !stillMissing.Contains(episode.EpisodeNumber);
+        }
+
+        _missing = [.. _missing.Where(e => !e!.HasFile)];
+        _sonarrQueue = [BlockedEpisode(92, 202, "PACK", "One or more episodes expected in this release were not imported")];
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+        Assert.Equal(DownloadReasons.ImportBlocked, Saved("season:7:2")!.Reason);
+
+        Assert.Equal(BlockedOutcome.Ok, await _service.DiscardBlockedAsync("season:7:2"));
+        _sonarrQueue = [];
+        await Cycle();
+
+        var entry = Saved("season:7:2")!;
+        Assert.Equal((DownloadStates.Waiting, stillMissing.Length == 1, false), (entry.State, entry.MissedByPack, entry.PackDiscarded));
+    }
+
+    [Fact]
+    public async Task ASingleAfterAFailedPackIsNotThePack()
+    {
+        // Il pack fallisce del tutto, poi qualcuno scarica solo il 3 da Sonarr: nessun pack è arrivato.
+        await GrabPackThenMiss(1, 2, 3);
+        _sonarrQueue = [EpisodeQueue(95, 203, 5_000)];
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+        Assert.Equal((DownloadStates.Downloading, (int?)95), (Saved("season:7:2")!.State, Saved("season:7:2")!.QueueId));
+
+        _seriesEpisodes[2]!.HasFile = true;
+        _missing = [.. _seriesEpisodes.Take(2)];
+        _sonarrQueue = [];
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+
+        Assert.Equal((DownloadStates.Waiting, false), (Saved("season:7:2")!.State, Saved("season:7:2")!.MissedByPack));
+    }
+
+    [Fact]
+    public async Task AFailedPackIsNotMissedByPack()
+    {
+        await GrabPackThenMiss(1, 2, 3);
+
+        Assert.False(Saved("season:7:2")!.MissedByPack);
+    }
+
+    [Fact]
+    public async Task AFailedPackWithAnEpisodeNoLongerMonitoredIsNotMissedByPack()
+    {
+        // Il 3 esce dai mancanti senza un file: non è arrivato niente.
+        WholeSeason();
+        _releases = [Pack("pack", 3, 50)];
+        await Cycle();
+        SearchesFail();
+        _seriesEpisodes[2]!.Monitored = false;
+        _missing = [.. _seriesEpisodes.Take(2)];
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+
+        Assert.Equal((DownloadStates.Waiting, false), (Saved("season:7:2")!.State, Saved("season:7:2")!.MissedByPack));
+    }
+
+    [Fact]
+    public async Task ANewGrabForgetsThePackBefore()
+    {
+        await GrabPackThenMiss(2);
+        SearchesFind(Pack("pack2", 1, 50));
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+        Assert.Equal((DownloadStates.Downloading, false), (Saved("season:7:2")!.State, Saved("season:7:2")!.MissedByPack));
+
+        // Il pack nuovo era solo per il 2 e fallisce: gli episodi di prima non contano.
+        await ImportPackExcept(2);
+        Assert.False(Saved("season:7:2")!.MissedByPack);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAdminPackMissesOnlyItsEpisodes(bool partly)
+    {
+        // Il pack dell'admin è di 3-4; 5 e 6 mancano comunque e non contano.
+        PartlyDownloadedSeason();
+        await _service.SearchAsync("season:7:2", CancellationToken.None);
+        Assert.Equal(GrabOutcome.Ok, await _service.GrabAsync("season:7:2", "p34", 1, CancellationToken.None));
+        SearchesFail();
+        _seriesEpisodes[2]!.HasFile = partly;
+        _missing = [.. _seriesEpisodes.Skip(partly ? 3 : 2)];
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+
+        Assert.Equal((DownloadStates.Waiting, partly), (Saved("season:7:2")!.State, Saved("season:7:2")!.MissedByPack));
+    }
+
+    [Fact]
+    public async Task AFailedAdminPackOverFilesIsNotMissedByPack()
+    {
+        // Un pack intero su una stagione con 1 e 2 già scaricati: quei file c'erano prima, il pack non ha portato niente.
+        PartlyDownloadedSeason();
+        _arr.EpisodeFiles = _ => Task.FromResult<IReadOnlyList<ArrFile?>>([SeasonFile(301, 2, 50), SeasonFile(302, 2, 50)]);
+        SearchesFind(Pack("all", 6, 50));
+        await _service.SearchAsync("season:7:2", CancellationToken.None);
+        Assert.Equal(GrabOutcome.Ok, await _service.GrabAsync("season:7:2", "all", 1, CancellationToken.None));
+        Assert.Equal((6, (int?)50), (Saved("season:7:2")!.EpisodeNumbers!.Count, Saved("season:7:2")!.PreviousScore));
+        SearchesFail();
+        _time.Advance(DownloadService.CycleInterval);
+        await Cycle();
+
+        Assert.Equal((DownloadStates.Waiting, false), (Saved("season:7:2")!.State, Saved("season:7:2")!.MissedByPack));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

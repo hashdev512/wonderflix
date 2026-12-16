@@ -1116,6 +1116,128 @@ public sealed class DownloadServiceSearchTests : IDisposable
         Assert.Equal((DateTimeOffset?)(T0 + TimeSpan.FromHours(6)), entry.NextSearchAt);
         Assert.Empty(entry.RefusedReleases ?? []);
         Assert.Empty(Store().Load().Choices);
+
+        // I rifiuti del push spiegano la voce: solo le tre provate, non la quarta.
+        Assert.Equal((4, 3, "Not English"), (entry.Summary!.Found, entry.Summary.ArrRejected, entry.Summary.TopRejection));
+    }
+
+    [Fact]
+    public async Task PushRefusalsAddToTheRejectionsOfTheSearch()
+    {
+        // "a" rifiutata senza motivo: vale il primo motivo che c'è, ma quello della ricerca viene prima.
+        UseProwlarr((release, _) => new GrabResult(GrabKind.RuleRefused, release.Guid == "a" ? null : "Existing file on disk", null));
+        _movies = [Movie(12)];
+        _releases = [Release("a", WebRip1080, "WEBRip-1080p", 3, 150), Release("b", WebRip1080, "WEBRip-1080p", 4, 150)];
+        await Cycle();
+        Assert.Equal((2, "Existing file on disk"), (Saved("movie:12")!.Summary!.ArrRejected, Saved("movie:12")!.Summary!.TopRejection));
+
+        var rejected = Release("c", WebRip1080, "WEBRip-1080p", 5, 150);
+        rejected.Rejections = ["Not English"];
+        _releases = [.. _releases, rejected];
+        _time.Advance(TimeSpan.FromHours(6));
+        await Cycle();
+        Assert.Equal((3, "Not English"), (Saved("movie:12")!.Summary!.ArrRejected, Saved("movie:12")!.Summary!.TopRejection));
+    }
+
+    [Fact]
+    public async Task ARefusedUpgradePushKeepsNoSummary()
+    {
+        await SeedStopgap(DownloadStopgaps.Score, 40, 4);
+        var book = Store().Load();
+        book.Get("movie:12")!.Summary = null;
+        Store().Save(book);
+        UseProwlarr((_, _) => new GrabResult(GrabKind.RuleRefused, "Not an upgrade", null));
+        _releases = [Release("70", WebRip1080, "WEBRip-1080p", 4, 70)];
+
+        await Cycle();
+
+        Assert.Single(_finder!.GrabCalls);
+        var entry = Saved("movie:12")!;
+        Assert.Equal((DownloadStates.UpgradeWatch, (string?)null, (DownloadSummary?)null), (entry.State, entry.Reason, entry.Summary));
+    }
+
+    // L'episodio 34 scaricato, col file: Sonarr non lo dà più tra i mancanti, la ricerca è scaduta.
+    private void SeedEpisodeUpgrade()
+    {
+        var book = new DownloadBook();
+        book.Put(new DownloadEntry
+        {
+            Key = "episode:34", Kind = DownloadKinds.Episode, Title = "T", State = DownloadStates.UpgradeWatch, SeriesId = 7, ProfileId = 6,
+            NextSearchAt = T0, UpgradeUntil = T0 + DownloadSchedule.UpgradeWindow, CurrentScore = 50, CurrentQualityId = WebRip1080,
+        });
+        Store().Save(book);
+        UseProwlarr();
+    }
+
+    [Fact]
+    public async Task ATitleGoneFromSonarrLeavesTheBook()
+    {
+        SeedEpisodeUpgrade();
+        _finder!.Search = (_, _) => Task.FromException<FinderResult>(new ArrException(ArrError.Unreachable, status: 404) { TitleGone = true });
+
+        // Il primo 404 può essere passeggero (il proxy davanti a Sonarr): si riprova.
+        await Cycle();
+        Assert.Equal((DownloadStates.UpgradeWatch, DownloadReasons.SearchFailed), (Saved("episode:34")!.State, Saved("episode:34")!.Reason));
+
+        _time.Advance(DownloadService.CycleInterval);
+        var report = await Cycle();
+
+        Assert.Equal((1, 0), (report.Searched, report.Grabbed));
+        Assert.Null(Saved("episode:34"));
+    }
+
+    [Fact]
+    public async Task ASearchThatWorksForgetsTheFirst404()
+    {
+        SeedEpisodeUpgrade();
+        var gone = true;
+        _finder!.Search = (_, engine) => gone
+            ? Task.FromException<FinderResult>(new ArrException(ArrError.Unreachable, status: 404) { TitleGone = true })
+            : Task.FromResult(new FinderResult([], [], engine));
+
+        foreach (var now in new[] { true, false, true })
+        {
+            gone = now;
+            Assert.Equal(1, (await Cycle()).Searched);
+            _time.Advance(TimeSpan.FromDays(2));
+        }
+
+        Assert.Equal(DownloadStates.UpgradeWatch, Saved("episode:34")!.State);
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(null)]
+    public async Task AFailedSearchKeepsTheEntry(int? status)
+    {
+        // Un 404 qualsiasi (per esempio l'indirizzo di Prowlarr sbagliato) non dice che il titolo non c'è più.
+        SeedEpisodeUpgrade();
+        _finder!.Search = (_, _) => Task.FromException<FinderResult>(new ArrException(ArrError.Unreachable, status: status));
+
+        await Cycle();
+
+        var entry = Saved("episode:34")!;
+        Assert.Equal(
+            (DownloadStates.UpgradeWatch, DownloadReasons.SearchFailed, (DateTimeOffset?)(T0 + DownloadService.CycleInterval)),
+            (entry.State, entry.Reason, entry.NextSearchAt));
+    }
+
+    [Fact]
+    public async Task ATitleGoneWhileItDownloadsStays()
+    {
+        UseProwlarr();
+        _movies = [Movie(12)];
+        _finder!.Search = async (_, _) =>
+        {
+            // Durante la ricerca il titolo entra in coda.
+            _radarrQueue = [MovieQueue(90, 12, 5_000)];
+            await _service.RunCycleAsync(CancellationToken.None);
+            throw new ArrException(ArrError.Unreachable, status: 404) { TitleGone = true };
+        };
+
+        await Cycle();
+
+        Assert.Equal((DownloadStates.Downloading, (int?)90), (Saved("movie:12")!.State, Saved("movie:12")!.QueueId));
     }
 
     [Fact]

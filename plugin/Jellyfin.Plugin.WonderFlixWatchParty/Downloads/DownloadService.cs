@@ -399,6 +399,13 @@ public sealed partial class DownloadService(
         {
             var title = view.Titles.GetValueOrDefault(entry.Key);
 
+            // "Scarta" ha già rimesso la voce in attesa: qui si sa quali episodi mancano ancora.
+            if (entry.PackDiscarded)
+            {
+                entry.MissedByPack |= PackMissedSome(entry, view);
+                entry.PackDiscarded = false;
+            }
+
             // Scaricata da WonderFlix ma non ancora vista in coda.
             var grabbed = entry.QueueId is null && entry.State == DownloadStates.Downloading;
             if (entry.QueueId is not null || grabbed)
@@ -427,6 +434,11 @@ public sealed partial class DownloadService(
                 else
                 {
                     // Radarr e Sonarr hanno già messo in blocklist la release fallita (decisione 2).
+                    if (PackMissedSome(entry, view))
+                    {
+                        entry.MissedByPack = true;
+                    }
+
                     BackToWaiting(entry, now);
                 }
             }
