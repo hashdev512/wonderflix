@@ -108,6 +108,21 @@ String downloadExplanation(
   String service,
 ) {
   if (item.state != DownloadState.needsYou) return '';
+  final text = _reasonExplanation(l, item, service);
+  // Il pack arrivato senza l'episodio spiega perché lo si cerca da solo.
+  final missed = item.missedByPack &&
+      (item.reason == DownloadReason.nothingFound ||
+          item.reason == DownloadReason.belowMinScore);
+  if (!missed) return text;
+  final pack = l.downloadsExplainMissedByPack;
+  return text.isEmpty ? pack : '$pack $text';
+}
+
+String _reasonExplanation(
+  AppLocalizations l,
+  DownloadItem item,
+  String service,
+) {
   final summary = item.summary;
   switch (item.reason) {
     case DownloadReason.belowMinScore:
@@ -123,16 +138,22 @@ String downloadExplanation(
         if (summary.arrRejected > 0)
           l.downloadsExplainArrRejected(summary.arrRejected, service) +
               (top == null ? '' : ' ($top)'),
+        if (summary.excluded > 0) l.downloadsExplainExcluded(summary.excluded),
       ];
       final quality =
           summary.stopgapAvailable && summary.stopgapKind == 'Quality';
       final hint = quality
           ? l.downloadsExplainQualityStopgapHint
           : l.downloadsExplainStopgapHint;
-      // Scartati per altri motivi (es. punteggio): niente da elencare. Un
-      // 720p scartato per qualità non è né troppo piccolo né rifiutato da Arr.
+      // Niente da elencare: un plugin più vecchio non conta gli esclusi dal
+      // profilo, nemmeno il 720p scartato per qualità.
       if (parts.isEmpty) return quality ? hint : '';
-      final text = l.downloadsExplainAllRejected(summary.found, parts.join(', '));
+      // Il plugin prova al massimo 3 release per ricerca e le altre non sono
+      // scartate: "tutti scartati" solo se i conti tornano.
+      final counted = summary.tooSmall + summary.arrRejected + summary.excluded;
+      final text = counted < summary.found
+          ? l.downloadsExplainSomeRejected(summary.found, parts.join(', '))
+          : l.downloadsExplainAllRejected(summary.found, parts.join(', '));
       return summary.stopgapAvailable ? '$text $hint' : text;
     case DownloadReason.importBlocked:
       final blocked = l.downloadsExplainBlocked(service);

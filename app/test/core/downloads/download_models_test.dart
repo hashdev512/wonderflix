@@ -448,12 +448,14 @@ void main() {
         'MinScore': 100,
         'TooSmall': 1,
         'ArrRejected': 2,
+        'Excluded': 3,
         'TopRejection': 'Not enough seeders',
         'StopgapAvailable': true,
         'StopgapKind': 'Quality',
       },
       'BlockedMessage': 'Bloccato',
       'Snoozed': true,
+      'MissedByPack': true,
     })!;
     expect(item.actions, [
       DownloadAction.grabBest,
@@ -467,11 +469,32 @@ void main() {
     expect(item.summary!.minScore, 100);
     expect(item.summary!.tooSmall, 1);
     expect(item.summary!.arrRejected, 2);
+    expect(item.summary!.excluded, 3);
     expect(item.summary!.topRejection, 'Not enough seeders');
     expect(item.summary!.stopgapAvailable, isTrue);
     expect(item.summary!.stopgapKind, 'Quality');
     expect(item.blockedMessage, 'Bloccato');
     expect(item.snoozed, isTrue);
+    expect(item.missedByPack, isTrue);
+  });
+
+  test('ASummaryWithoutExcludedStillParses', () {
+    final item = DownloadItem.fromJson({
+      'Key': 'episode:1',
+      'Kind': 'Episode',
+      'Title': 'Serie · S01E01',
+      'State': 'NeedsYou',
+      'AvailableSince': '2026-10-20T00:00:00Z',
+      'Summary': {
+        'Found': 5,
+        'MinScore': 100,
+        'TooSmall': 1,
+        'ArrRejected': 2,
+        'StopgapAvailable': false,
+      },
+    })!;
+    expect((item.summary!.found, item.summary!.excluded), (5, 0));
+    expect(item.missedByPack, isFalse);
   });
 
   test('AnItemFromPlugin117HasNoActions', () {

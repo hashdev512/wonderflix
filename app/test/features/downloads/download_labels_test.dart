@@ -140,6 +140,7 @@ void main() {
       DownloadReason reason, {
       DownloadState state = DownloadState.needsYou,
       DownloadSummary? summary,
+      bool missedByPack = false,
     }) =>
         DownloadItem(
           key: 'movie:1',
@@ -149,6 +150,7 @@ void main() {
           reason: reason,
           availableSince: DateTime(2026, 10, 1),
           summary: summary,
+          missedByPack: missedByPack,
         );
 
     DownloadSummary summary(
@@ -156,6 +158,7 @@ void main() {
       int? best,
       int tooSmall = 0,
       int arrRejected = 0,
+      int excluded = 0,
       String? top,
       bool stopgap = false,
       String? stopgapKind,
@@ -166,6 +169,7 @@ void main() {
           minScore: 100,
           tooSmall: tooSmall,
           arrRejected: arrRejected,
+          excluded: excluded,
           topRejection: top,
           stopgapAvailable: stopgap,
           stopgapKind: stopgapKind,
@@ -213,6 +217,96 @@ void main() {
           'Radarr');
       expect(text, contains(it.downloadsExplainStopgapHint));
       expect(text, isNot(contains(it.downloadsExplainQualityStopgapHint)));
+    });
+
+    test('esclusi dal profilo ed episodio mancante nel pack', () {
+      const top =
+          'Existing file on disk has a equal or higher Custom Format score: 70';
+      final i = item(DownloadReason.nothingFound,
+          missedByPack: true,
+          summary: summary(5, arrRejected: 2, excluded: 3, top: top));
+      expect(
+        downloadExplanation(it, i, 'Sonarr'),
+        'Il pack della stagione è arrivato senza questo episodio. '
+        '5 file trovati, tutti scartati: 2 rifiutati da Sonarr ($top), '
+        '3 esclusi dalle regole del profilo.',
+      );
+      expect(
+        downloadExplanation(en, i, 'Sonarr'),
+        'The season pack arrived without this episode. '
+        '5 files found, all rejected: 2 rejected by Sonarr ($top), '
+        '3 excluded by the profile rules.',
+      );
+    });
+
+    test('solo esclusi dal profilo', () {
+      expect(
+        downloadExplanation(
+            it,
+            item(DownloadReason.nothingFound, summary: summary(1, excluded: 1)),
+            'Sonarr'),
+        '1 file trovato, scartato: 1 escluso dalle regole del profilo.',
+      );
+      expect(
+        downloadExplanation(
+            it,
+            item(DownloadReason.nothingFound,
+                summary: summary(3,
+                    excluded: 3, stopgap: true, stopgapKind: 'Quality')),
+            'Sonarr'),
+        '3 file trovati, tutti scartati: 3 esclusi dalle regole del profilo. '
+        '${it.downloadsExplainQualityStopgapHint}',
+      );
+    });
+
+    test('episodio mancante nel pack: da solo o prima del testo di sempre', () {
+      String text(DownloadReason reason,
+              {DownloadSummary? s,
+              DownloadState state = DownloadState.needsYou}) =>
+          downloadExplanation(
+              it,
+              item(reason, summary: s, state: state, missedByPack: true),
+              'Sonarr');
+      final missed = it.downloadsExplainMissedByPack;
+      expect(text(DownloadReason.nothingFound), missed);
+      expect(text(DownloadReason.belowMinScore), missed);
+      expect(text(DownloadReason.nothingFound, s: summary(3)), missed);
+      expect(text(DownloadReason.nothingFound, s: summary(0)),
+          '$missed ${it.downloadsExplainNoResults}');
+      expect(text(DownloadReason.belowMinScore, s: summary(6, best: 40)),
+          '$missed ${it.downloadsExplainLowScore(6, 40, 100)}');
+      // Non c'entra con gli altri motivi, né mentre si aspetta.
+      expect(text(DownloadReason.grabRefused), it.downloadsExplainRefused);
+      expect(
+          text(DownloadReason.nothingFound,
+              s: summary(3, excluded: 3), state: DownloadState.waiting),
+          '');
+    });
+
+    test('release non provate: non dice che sono tutte scartate', () {
+      expect(
+        downloadExplanation(
+            it,
+            item(DownloadReason.nothingFound,
+                summary: summary(10, arrRejected: 3, top: 'Not English')),
+            'Sonarr'),
+        '10 file trovati, nessuno scaricato: '
+        '3 rifiutati da Sonarr (Not English).',
+      );
+    });
+
+    test('plugin vecchio, senza i campi nuovi', () {
+      expect(
+          downloadExplanation(
+              it, item(DownloadReason.nothingFound, summary: summary(5)), 'Sonarr'),
+          '');
+      expect(
+          downloadExplanation(
+              it,
+              item(DownloadReason.nothingFound,
+                  summary: summary(5, arrRejected: 2)),
+              'Sonarr'),
+          '5 file trovati, nessuno scaricato: 2 rifiutati da Sonarr.');
     });
 
     test('nessun risultato', () {

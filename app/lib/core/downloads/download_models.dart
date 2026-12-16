@@ -237,6 +237,7 @@ class DownloadSummary {
     required this.minScore,
     required this.tooSmall,
     required this.arrRejected,
+    this.excluded = 0,
     this.topRejection,
     required this.stopgapAvailable,
     this.stopgapKind,
@@ -247,6 +248,10 @@ class DownloadSummary {
   final int minScore;
   final int tooSmall;
   final int arrRejected;
+
+  /// Escluse dalle regole del profilo (qualità, peso, seeder, blocklist,
+  /// termini vietati); 0 con un plugin più vecchio.
+  final int excluded;
   final String? topRejection;
   final bool stopgapAvailable;
 
@@ -262,6 +267,7 @@ class DownloadSummary {
         minScore: (json['MinScore'] as num).toInt(),
         tooSmall: (json['TooSmall'] as num).toInt(),
         arrRejected: (json['ArrRejected'] as num).toInt(),
+        excluded: _intOrNull(json['Excluded']) ?? 0,
         topRejection: json['TopRejection'] as String?,
         stopgapAvailable: json['StopgapAvailable'] as bool,
         stopgapKind: json['StopgapKind'] as String?,
@@ -330,6 +336,7 @@ class DownloadItem {
     this.summary,
     this.blockedMessage,
     this.snoozed = false,
+    this.missedByPack = false,
     this.progress,
     this.searchPhase,
     this.externalSearchUrl,
@@ -355,6 +362,10 @@ class DownloadItem {
   /// Il messaggio di Sonarr/Radarr per un import bloccato, così com'è.
   final String? blockedMessage;
   final bool snoozed;
+
+  /// Il pack della stagione è stato importato ma questo episodio non c'era;
+  /// falso con un plugin più vecchio.
+  final bool missedByPack;
 
   /// Solo per i titoli in download.
   final DownloadProgress? progress;
@@ -398,6 +409,7 @@ class DownloadItem {
         summary: DownloadSummary.fromJson(json['Summary']),
         blockedMessage: json['BlockedMessage'] as String?,
         snoozed: json['Snoozed'] as bool? ?? false,
+        missedByPack: json['MissedByPack'] as bool? ?? false,
         progress: DownloadProgress.fromJson(json['Progress']),
         searchPhase: DownloadSearchPhase.fromWire(json['SearchPhase']),
         externalSearchUrl: json['ExternalSearchUrl'] as String?,

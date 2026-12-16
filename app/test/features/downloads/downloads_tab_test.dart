@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -94,7 +95,7 @@ void main() {
 
   /// [settle] falso con una barra indeterminata: anima per sempre.
   Future<void> pumpTab(WidgetTester tester,
-      {bool settle = true, bool tv = false}) async {
+      {bool settle = true, bool tv = false, double width = 1440}) async {
     await pumpApp(tester, const Scaffold(body: DownloadsTab()),
         overrides: [
           ...adminTestOverrides(FakeAdminApi(),
@@ -102,7 +103,7 @@ void main() {
               features: const SocialFeatures(inbox: true, downloads: true)),
           sharedPreferencesProvider.overrideWithValue(prefs),
         ],
-        surfaceSize: const Size(1440, 20000),
+        surfaceSize: Size(width, 20000),
         tv: tv);
     if (settle) {
       await tester.pumpAndSettle();
@@ -940,6 +941,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.calls, ['discard movie:5', 'overview']);
     });
+
+    for (final width in [1440.0, 400.0]) {
+      testWidgets('la spiegazione lunga si legge tutta, larga $width',
+          (tester) async {
+        fill(DownloadItem(
+          key: 'episode:5',
+          kind: DownloadKind.episode,
+          title: 'Serie · S01E05',
+          state: DownloadState.needsYou,
+          reason: DownloadReason.nothingFound,
+          availableSince: DateTime(2026, 10, 1),
+          actions: [DownloadAction.pick, DownloadAction.searchNow],
+          missedByPack: true,
+          summary: const DownloadSummary(
+            found: 5,
+            minScore: 100,
+            tooSmall: 0,
+            arrRejected: 2,
+            excluded: 3,
+            topRejection: 'Existing file on disk has a equal or higher '
+                'Custom Format score: 70',
+            stopgapAvailable: false,
+          ),
+        ));
+        await pumpTab(tester, width: width);
+
+        final text = find.text(
+            'Il pack della stagione è arrivato senza questo episodio. '
+            '5 file trovati, tutti scartati: 2 rifiutati da Sonarr (Existing '
+            'file on disk has a equal or higher Custom Format score: 70), '
+            '3 esclusi dalle regole del profilo.');
+        expect(text, findsOneWidget);
+        // Va a capo: nessun limite di righe che la tagli.
+        final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: text, matching: find.byType(RichText)));
+        expect(paragraph.maxLines, isNull);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('client che rifiuta: Scegli un altro file', (tester) async {
       fill(needs(DownloadReason.grabRefused,
