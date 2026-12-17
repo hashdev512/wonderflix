@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.33.0.0",
+        "changelog": "Download: le ricerche su Prowlarr mandano davvero stagione ed episodio (prima Prowlarr li ignorava e cercava il solo titolo), e il solo titolo resta come seconda ricerca: si trovano molte più release, pack compresi. \"Serve te\" spiega perché un titolo aspetta: i file esclusi, l'episodio che mancava nel pack scaricato e gli import rifiutati da Sonarr o Radarr. Le serie e i film tolti da Sonarr o Radarr escono dalla lista degli upgrade invece di dare errore a ogni giro. Le spiegazioni nuove nell'app arrivano con la prossima versione; con la 0.44.0 tutto il resto funziona già.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/davidesidoti/wonderflix/releases/download/watch-party-plugin-v1.33.0/wonderflix-watch-party_1.33.0.zip",
+        "checksum": "2d77fb3d191f66a054fab7636e8169b7",
+        "timestamp": "2026-12-17T00:00:00Z"
+      },
+      {
         "version": "1.32.1.0",
         "changelog": "Spazio: i giorni di seed dei tracker privati non superano mai il tempo passato dalla fine del download. Se l'orologio del server salta in avanti (com'è successo dopo un riavvio), i torrent di ItaTorrents e ShareIsland non risultano più liberi prima dei 30 giorni.",
         "targetAbi": "10.11.0.0",
