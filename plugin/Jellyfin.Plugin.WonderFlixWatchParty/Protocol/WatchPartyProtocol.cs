@@ -25,7 +25,10 @@ public static class WatchPartyProtocol
     /// protocollo resta 1: le app 0.5.x accettano solo quello.
     /// </summary>
     public static readonly IReadOnlyList<string> Features =
-        ["friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", AccountAdminLinkFeature, MatchMemberInvitesFeature];
+        ["friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", AccountAdminLinkFeature, MatchMemberInvitesFeature, WatchHistoryFeature];
+
+    /// <summary>La cronologia personale delle visioni: sempre presente.</summary>
+    public const string WatchHistoryFeature = "watchHistory";
 
     /// <summary>L'admin associa Discord ed email a un utente (spec admin-associa-contatti §4.4): sempre presente.</summary>
     public const string AccountAdminLinkFeature = "accountAdminLink";

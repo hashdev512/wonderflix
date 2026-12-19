@@ -174,6 +174,14 @@ public class ServiceRegistrationTests
         Assert.Equal(TimeSpan.FromMinutes(2), provider.GetRequiredService<IHttpClientFactory>().CreateClient(Trailers.YtDlpBinary.HttpClientName).Timeout);
         Assert.NotNull(ActivatorUtilities.CreateInstance<Api.TrailersController>(provider));
 
+        // Cronologia personale delle visioni.
+        Assert.Same(provider.GetRequiredService<WatchHistoryService>(), provider.GetRequiredService<WatchHistoryService>());
+        Assert.EndsWith(
+            Path.Combine("WonderFlixWatchParty", "watch_history.json"),
+            provider.GetRequiredService<WatchHistoryStore>().FilePath);
+        Assert.IsType<Server.JellyfinWatchHistoryLibrary>(provider.GetRequiredService<IWatchHistoryLibrary>());
+        Assert.NotNull(ActivatorUtilities.CreateInstance<Api.HistoryController>(provider));
+
         // Il promemoria dei contatti, oltre ai due di prima.
         // I consigli (spec N), oltre ai tre di prima.
         // L'attività degli amici (spec O), oltre ai quattro di prima.
@@ -184,7 +192,8 @@ public class ServiceRegistrationTests
         // Lo spazio (spec U), oltre ai nove di prima.
         // Gli avvisi del server (spec V), oltre ai dieci di prima.
         // I trailer (1.28), oltre agli undici di prima.
-        Assert.Equal(12, provider.GetServices<IHostedService>().Count());
+        // La cronologia personale, oltre ai dodici di prima.
+        Assert.Equal(13, provider.GetServices<IHostedService>().Count());
         Assert.IsType<Server.JellyfinRestartState>(provider.GetRequiredService<IRestartState>());
     }
 }

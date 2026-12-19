@@ -114,6 +114,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             provider.GetRequiredService<ILogger<ActivityStore>>()));
         serviceCollection.AddSingleton<IPlaybackDirectory, JellyfinPlaybackDirectory>();
         serviceCollection.AddSingleton<ActivityService>();
+        // Cronologia personale delle visioni.
+        serviceCollection.AddSingleton(provider => new WatchHistoryStore(
+            WatchHistoryStore.DefaultPath(provider.GetRequiredService<IApplicationPaths>()),
+            provider.GetRequiredService<ILogger<WatchHistoryStore>>()));
+        serviceCollection.AddSingleton<IWatchHistoryLibrary, JellyfinWatchHistoryLibrary>();
+        serviceCollection.AddSingleton<WatchHistoryService>();
         // Match del film (spec P).
         serviceCollection.AddSingleton<IMatchLibrary, JellyfinMatchLibrary>();
         serviceCollection.AddSingleton<MatchStackBuilder>();
@@ -178,6 +184,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<ContactReminderHostedService>();
         serviceCollection.AddHostedService<RecommendationsHostedService>();
         serviceCollection.AddHostedService<ActivityHostedService>();
+        serviceCollection.AddHostedService<WatchHistoryHostedService>();
         serviceCollection.AddHostedService<MatchHostedService>();
         serviceCollection.AddHostedService<RatingsHostedService>();
         serviceCollection.AddHostedService<ReportsHostedService>();
