@@ -157,6 +157,15 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Chiave privata VAPID (base64url). Il file lo leggono solo gli admin.</summary>
     public string VapidPrivateKey { get; set; } = string.Empty;
+
+    /// <summary>Indirizzo pubblico dell'app usato per comporre i link d'invito (es. https://wonderflix.example/wonderflix).</summary>
+    public string InvitePublicUrl { get; set; } = string.Empty;
+
+    /// <summary>Id Jellyfin dell'utente modello predefinito per i nuovi account creati da invito. Vuoto: nessun modello.</summary>
+    public string InviteDefaultTemplateUserId { get; set; } = string.Empty;
+
+    /// <summary>Quante ore prima della scadenza mandare l'avviso per gli account temporanei.</summary>
+    public int InviteExpiryWarningHours { get; set; } = 24;
 }
 
 /// <summary>Le soglie di un profilo di qualità di Radarr o Sonarr (spec T). <c>TargetScore</c> null: nessun obiettivo.</summary>

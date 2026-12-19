@@ -117,6 +117,11 @@ public class RateLimiterTests
     [InlineData(LimitTypes.LinkStartMinute, 1, 1)]
     [InlineData(LimitTypes.LinkStartHour, 5, 60)]
     [InlineData(LimitTypes.PasswordChecks, 10, 60)]
+    [InlineData(LimitTypes.InviteLookupIp, 30, 1)]
+    [InlineData(LimitTypes.InviteLookupGlobal, 120, 60)]
+    [InlineData(LimitTypes.InviteRedeemIp, 10, 60)]
+    [InlineData(LimitTypes.InviteRedeemGlobal, 30, 60)]
+    [InlineData(LimitTypes.InviteRedeemFail, 10, 60)]
     public void AccountLimits(string type, int count, int minutes)
     {
         var limiter = new RateLimiter(_time);

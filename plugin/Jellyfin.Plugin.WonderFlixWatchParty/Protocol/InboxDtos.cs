@@ -59,6 +59,15 @@ public static class InboxEntryTypes
     /// <summary>Un recupero password è stato bloccato dai troppi tentativi (spec V), agli admin.</summary>
     public const string RecoveryBlocked = "RecoveryBlocked";
 
+    /// <summary>Un nuovo account è stato creato tramite invito, agli admin.</summary>
+    public const string InviteUsed = "InviteUsed";
+
+    /// <summary>Un account temporaneo sta per scadere, agli admin.</summary>
+    public const string AccountExpiring = "AccountExpiring";
+
+    /// <summary>Un account temporaneo è scaduto ed è stato disattivato, agli admin.</summary>
+    public const string AccountExpired = "AccountExpired";
+
     /// <summary>Jellyfin chiede un riavvio (spec V), agli admin.</summary>
     public const string RestartPending = "RestartPending";
 }

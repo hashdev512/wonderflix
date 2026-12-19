@@ -87,6 +87,14 @@ public static class NotificationCatalog
                     ? t("Troppi tentativi: bloccato per tutti", "Too many attempts: blocked for everyone")
                     : t($"Troppi tentativi per {e.UserName}", $"Too many attempts for {e.UserName}"),
                 "/admin?tab=users")),
+        new(InboxEntryTypes.InviteUsed, NotificationAudience.Admins, (e, t) =>
+            new(t("Nuovo account da invito", "New account from invite"),
+                string.IsNullOrEmpty(e.Title) ? (e.UserName ?? "") : $"{e.UserName} ({e.Title})",
+                "/admin?tab=users")),
+        new(InboxEntryTypes.AccountExpiring, NotificationAudience.Admins, (e, t) =>
+            new(t("Account in scadenza", "Account expiring soon"), e.UserName ?? "", "/admin?tab=users")),
+        new(InboxEntryTypes.AccountExpired, NotificationAudience.Admins, (e, t) =>
+            new(t("Account scaduto e disattivato", "Account expired and disabled"), e.UserName ?? "", "/admin?tab=users")),
         new(InboxEntryTypes.RestartPending, NotificationAudience.Admins, (e, t) =>
             new(t("Jellyfin chiede un riavvio", "Jellyfin needs a restart"),
                 t("Riavvia il server dalla dashboard admin", "Restart the server from the admin dashboard"), "/admin")),

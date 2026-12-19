@@ -39,4 +39,64 @@ public static class AccountMessages
     public static AccountMessage Test(string? language) => IsEnglish(language)
         ? new("WonderFlix — test", "Test message from WonderFlix: the channel works.")
         : new("WonderFlix — prova", "Messaggio di prova di WonderFlix: il canale funziona.");
+
+    public static AccountMessage AccountExpiring(string? language, string userName, TimeSpan remaining)
+    {
+        var english = IsEnglish(language);
+        var duration = FormatRemaining(english, remaining);
+        return english
+            ? new(
+                "WonderFlix — account expiring soon",
+                $"Your WonderFlix account «{userName}» expires in about {duration}. Contact the administrator if you need more time.")
+            : new(
+                "WonderFlix — account in scadenza",
+                $"Il tuo account WonderFlix «{userName}» scade tra circa {duration}. Contatta l'amministratore se ti serve più tempo.");
+    }
+
+    public static AccountMessage AccountExpired(string? language, string userName) => IsEnglish(language)
+        ? new(
+            "WonderFlix — account expired",
+            $"Your WonderFlix account «{userName}» has expired and has been disabled. Contact the administrator if you need access again.")
+        : new(
+            "WonderFlix — account scaduto",
+            $"Il tuo account WonderFlix «{userName}» è scaduto ed è stato disattivato. Contatta l'amministratore se ti serve di nuovo l'accesso.");
+
+    private static string FormatRemaining(bool english, TimeSpan remaining)
+    {
+        if (remaining <= TimeSpan.FromMinutes(1))
+        {
+            return english ? "1 minute" : "1 minuto";
+        }
+
+        if (remaining < TimeSpan.FromHours(1))
+        {
+            var minutes = (int)Math.Ceiling(remaining.TotalMinutes);
+            if (minutes >= 60)
+            {
+                return english ? "1 hour" : "1 ora";
+            }
+
+            return english
+                ? (minutes == 1 ? "1 minute" : $"{minutes} minutes")
+                : (minutes == 1 ? "1 minuto" : $"{minutes} minuti");
+        }
+
+        if (remaining < TimeSpan.FromDays(1))
+        {
+            var hours = (int)Math.Ceiling(remaining.TotalHours);
+            if (hours >= 24)
+            {
+                return english ? "1 day" : "1 giorno";
+            }
+
+            return english
+                ? (hours == 1 ? "1 hour" : $"{hours} hours")
+                : (hours == 1 ? "1 ora" : $"{hours} ore");
+        }
+
+        var days = (int)Math.Ceiling(remaining.TotalDays);
+        return english
+            ? (days == 1 ? "1 day" : $"{days} days")
+            : (days == 1 ? "1 giorno" : $"{days} giorni");
+    }
 }

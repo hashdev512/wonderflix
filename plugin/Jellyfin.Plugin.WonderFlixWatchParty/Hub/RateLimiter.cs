@@ -33,6 +33,11 @@ public sealed class RateLimiter(TimeProvider time)
             [LimitTypes.Recommendations] = (30, TimeSpan.FromHours(1)),
             [LimitTypes.MatchVotes] = (4, TimeSpan.FromSeconds(1)),
             [LimitTypes.Ratings] = (60, TimeSpan.FromHours(1)),
+            [LimitTypes.InviteLookupIp] = (30, TimeSpan.FromMinutes(1)),
+            [LimitTypes.InviteLookupGlobal] = (120, TimeSpan.FromHours(1)),
+            [LimitTypes.InviteRedeemIp] = (10, TimeSpan.FromHours(1)),
+            [LimitTypes.InviteRedeemGlobal] = (30, TimeSpan.FromHours(1)),
+            [LimitTypes.InviteRedeemFail] = (10, TimeSpan.FromHours(1)),
         };
 
     /// <summary>

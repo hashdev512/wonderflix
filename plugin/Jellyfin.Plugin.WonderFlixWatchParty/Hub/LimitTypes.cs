@@ -75,4 +75,19 @@ public static class LimitTypes
 
     /// <summary>Scritture dei voti (Vote, PUT, DELETE), per utente: sessanta all'ora (spec Q §6.3).</summary>
     public const string Ratings = "Ratings";
+
+    /// <summary>Ricerche pubbliche di un link d'invito, per IP: trenta al minuto.</summary>
+    public const string InviteLookupIp = "InviteLookupIp";
+
+    /// <summary>Ricerche pubbliche di un link d'invito, globali (chiave "*"): centoventi all'ora.</summary>
+    public const string InviteLookupGlobal = "InviteLookupGlobal";
+
+    /// <summary>Riscatti di un link d'invito, per IP: dieci all'ora.</summary>
+    public const string InviteRedeemIp = "InviteRedeemIp";
+
+    /// <summary>Riscatti di un link d'invito, globali (chiave "*"): trenta all'ora.</summary>
+    public const string InviteRedeemGlobal = "InviteRedeemGlobal";
+
+    /// <summary>Tentativi falliti di riscatto di un link d'invito, per IP: dieci all'ora.</summary>
+    public const string InviteRedeemFail = "InviteRedeemFail";
 }

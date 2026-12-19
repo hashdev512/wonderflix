@@ -48,6 +48,38 @@ public class NotificationCatalogTests
             new InboxEntry { Type = InboxEntryTypes.DiskAlmostFull, Percent = 93 },
             "en", "Disk almost full", "93% of the quota used", "/admin?tab=space"
         },
+        {
+            new InboxEntry { Type = InboxEntryTypes.InviteUsed, UserName = "giulia", Title = "Amici" },
+            "it", "Nuovo account da invito", "giulia (Amici)", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.InviteUsed, UserName = "giulia", Title = "Amici" },
+            "en", "New account from invite", "giulia (Amici)", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.InviteUsed, UserName = "giulia" },
+            "it", "Nuovo account da invito", "giulia", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.InviteUsed, UserName = "giulia", Title = "" },
+            "en", "New account from invite", "giulia", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.AccountExpiring, UserName = "giulia" },
+            "it", "Account in scadenza", "giulia", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.AccountExpiring, UserName = "giulia" },
+            "en", "Account expiring soon", "giulia", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.AccountExpired, UserName = "giulia" },
+            "it", "Account scaduto e disattivato", "giulia", "/admin?tab=users"
+        },
+        {
+            new InboxEntry { Type = InboxEntryTypes.AccountExpired, UserName = "giulia" },
+            "en", "Account expired and disabled", "giulia", "/admin?tab=users"
+        },
     };
 
     [Theory]
@@ -120,7 +152,7 @@ public class NotificationCatalogTests
     [Fact]
     public void EveryTypeHasAMessageAndTheRightAudience()
     {
-        Assert.Equal(20, NotificationCatalog.Types.Count);
+        Assert.Equal(23, NotificationCatalog.Types.Count);
         Assert.Equal(NotificationCatalog.Types.Count, NotificationCatalog.Types.Distinct().Count());
         foreach (var type in NotificationCatalog.Types)
         {
@@ -130,6 +162,9 @@ public class NotificationCatalogTests
         Assert.Equal(NotificationAudience.Everyone, NotificationCatalog.AudienceOf(InboxEntryTypes.Invite));
         Assert.Equal(NotificationAudience.Approvers, NotificationCatalog.AudienceOf(InboxEntryTypes.RequestPending));
         Assert.Equal(NotificationAudience.Admins, NotificationCatalog.AudienceOf(InboxEntryTypes.ReportPending));
+        Assert.Equal(NotificationAudience.Admins, NotificationCatalog.AudienceOf(InboxEntryTypes.InviteUsed));
+        Assert.Equal(NotificationAudience.Admins, NotificationCatalog.AudienceOf(InboxEntryTypes.AccountExpiring));
+        Assert.Equal(NotificationAudience.Admins, NotificationCatalog.AudienceOf(InboxEntryTypes.AccountExpired));
         Assert.Equal(InboxEntryTypes.RequestPending, NotificationCatalog.Types[10]);
         Assert.Equal(InboxEntryTypes.RestartPending, NotificationCatalog.Types[^1]);
     }

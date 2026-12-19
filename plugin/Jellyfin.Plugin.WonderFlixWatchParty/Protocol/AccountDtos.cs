@@ -25,7 +25,8 @@ public sealed record EmailContactDto(
 public sealed record ContactsResponse(
     [property: JsonPropertyName("Channels")] AccountChannelsDto Channels,
     [property: JsonPropertyName("Discord")] DiscordContactDto? Discord,
-    [property: JsonPropertyName("Email")] EmailContactDto? Email);
+    [property: JsonPropertyName("Email")] EmailContactDto? Email,
+    [property: JsonPropertyName("AccountExpiresAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? AccountExpiresAt = null);
 
 /// <summary>Corpo di POST Account/Contacts/{canale}/Start: nome utente Discord o email.</summary>
 public sealed class LinkStartRequest
@@ -156,7 +157,11 @@ public sealed record AdminUserDto(
     [property: JsonPropertyName("Enabled")] bool Enabled,
     [property: JsonPropertyName("Discord")] AdminDiscordDto? Discord,
     [property: JsonPropertyName("Email")] AdminEmailDto? Email,
-    [property: JsonPropertyName("LastReminderAt")] DateTimeOffset? LastReminderAt);
+    [property: JsonPropertyName("LastReminderAt")] DateTimeOffset? LastReminderAt,
+    [property: JsonPropertyName("ExpiresAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ExpiresAt = null,
+    [property: JsonPropertyName("InviteLabel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InviteLabel = null,
+    [property: JsonPropertyName("WarningSentAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? WarningSentAt = null,
+    [property: JsonPropertyName("ExpiredDisabled")] bool ExpiredDisabled = false);
 
 /// <summary>Risposta di POST Account/Admin/Users/{id}/Recovery: i canali dove è arrivato il codice.</summary>
 public sealed record AdminRecoveryResponse(

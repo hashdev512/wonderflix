@@ -1,6 +1,7 @@
 using System.Reflection;
 using Jellyfin.Plugin.WonderFlixWatchParty.Api;
 using Jellyfin.Plugin.WonderFlixWatchParty.Home;
+using Jellyfin.Plugin.WonderFlixWatchParty.Protocol;
 using Microsoft.AspNetCore.Authorization;
 using Xunit;
 
@@ -17,7 +18,7 @@ public class InfoControllerTests
         Assert.Equal("1.34.0", info.Version);
         Assert.Equal(1, info.Protocol);
         Assert.Equal(
-            new[] { "friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", "accountAdminLink", "matchMemberInvites", "watchHistory" },
+            new[] { "friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", "accountAdminLink", "matchMemberInvites", "watchHistory", "invites" },
             info.Features);
     }
 
@@ -33,7 +34,7 @@ public class InfoControllerTests
         Assert.Equal(
             new[]
             {
-                "friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", "accountAdminLink", "matchMemberInvites", "watchHistory",
+                "friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", "accountAdminLink", "matchMemberInvites", "watchHistory", "invites",
                 "requests", "requestsGroups", "upcomingSeries", "upcomingMovies", "calendar", "downloads", "space", "downloadsSearchJobs",
             },
             new InfoController(new FakeSeerrSettings(), new FakeArrSettings()).GetInfo().Value!.Features);
@@ -56,7 +57,7 @@ public class InfoControllerTests
     {
         var onlySonarr = new InfoController(new FakeSeerrSettings(), new FakeArrSettings { Radarr = ArrEndpoint.None })
             .GetInfo().Value!.Features;
-        Assert.Equal(new[] { "requests", "requestsGroups", "upcomingSeries", "calendar", "downloads", "space", "downloadsSearchJobs" }, onlySonarr.Skip(17));
+        Assert.Equal(new[] { "requests", "requestsGroups", "upcomingSeries", "calendar", "downloads", "space", "downloadsSearchJobs" }, onlySonarr.Skip(WatchPartyProtocol.Features.Count));
 
         var neither = new InfoController(new FakeSeerrSettings(), NoArr()).GetInfo().Value!.Features;
         Assert.DoesNotContain("calendar", neither);
