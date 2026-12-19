@@ -2,6 +2,7 @@ using Jellyfin.Plugin.WonderFlixWatchParty.Account;
 using Jellyfin.Plugin.WonderFlixWatchParty.Downloads;
 using Jellyfin.Plugin.WonderFlixWatchParty.Home;
 using Jellyfin.Plugin.WonderFlixWatchParty.Hub;
+using Jellyfin.Plugin.WonderFlixWatchParty.Invites;
 using Jellyfin.Plugin.WonderFlixWatchParty.Push;
 using Jellyfin.Plugin.WonderFlixWatchParty.Seerr;
 using Jellyfin.Plugin.WonderFlixWatchParty.Server;
@@ -58,6 +59,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             ContactStore.DefaultPath(provider.GetRequiredService<IApplicationPaths>()),
             provider.GetRequiredService<ILogger<ContactStore>>()));
         serviceCollection.AddSingleton<ContactRegistry>();
+        // Inviti e scadenza account.
+        serviceCollection.AddSingleton(provider => new InviteStore(
+            InviteStore.DefaultPath(provider.GetRequiredService<IApplicationPaths>()),
+            provider.GetRequiredService<ILogger<InviteStore>>()));
+        serviceCollection.AddSingleton<InviteRegistry>();
+        serviceCollection.AddSingleton<IInviteSettings, PluginInviteSettings>();
+        serviceCollection.AddSingleton<IUserProvisioner, JellyfinUserProvisioner>();
         serviceCollection.AddSingleton<CodeBook>();
         // Il token del bot non va nei log del client HTTP e non segue un redirect.
         serviceCollection.AddHttpClient(DiscordBotClient.HttpClientName)
@@ -76,6 +84,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PasswordRecovery>();
         serviceCollection.AddSingleton<AccountAdmin>();
         serviceCollection.AddSingleton<ContactReminders>();
+        serviceCollection.AddSingleton<InviteService>();
+        serviceCollection.AddSingleton<UserExpiryEnforcer>();
         // Home su misura (spec M): la Home dell'admin e le uscite di Sonarr e Radarr.
         serviceCollection.AddSingleton<IHomeLayoutStore, PluginHomeLayoutStore>();
         serviceCollection.AddSingleton<IArrSettings, PluginArrSettings>();
@@ -192,5 +202,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<SpaceHostedService>();
         serviceCollection.AddHostedService<ServerAlertsHostedService>();
         serviceCollection.AddHostedService<TrailersHostedService>();
+        serviceCollection.AddHostedService<InvitesHostedService>();
     }
 }

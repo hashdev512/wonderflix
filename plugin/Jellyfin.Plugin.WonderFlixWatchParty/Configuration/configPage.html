@@ -297,6 +297,30 @@
                     </button>
                     <div id="WonderFlixRecoveryResult" class="fieldDescription" aria-live="polite"></div>
                 </div>
+                <form id="WonderFlixInvitesForm">
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Invites</h3>
+                        <div class="fieldDescription">
+                            Settings used to build invite links, copy a default template user onto new accounts, and warn before temporary accounts expire.
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="url" id="WonderFlixInvitePublicUrl" label="Public app address" placeholder="https://example.com/wonderflix" />
+                            <div class="fieldDescription">Base address of WonderFlix used to build shareable invite links.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="WonderFlixInviteDefaultTemplateUserId" label="Default template user ID" autocomplete="off" />
+                            <div class="fieldDescription">Jellyfin user ID whose permissions and configuration are copied onto new accounts. Empty: no default template.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="WonderFlixInviteExpiryWarningHours" label="Expiry warning (hours before)" min="0" max="168" step="1" />
+                            <div class="fieldDescription">Hours before expiry to warn the user and admins (0-168). 0: no warning.</div>
+                        </div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                        <div id="WonderFlixInvitesResult" class="fieldDescription" aria-live="polite"></div>
+                    </div>
+                </form>
             </div>
         </div>
         <script type="text/javascript">
@@ -943,6 +967,60 @@
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         spaceResult.textContent = 'Settings not saved.';
+                    });
+                    return false;
+                });
+
+                // Inviti e scadenza account: Salva solo dopo aver letto la configurazione.
+                var invitePublicUrl = page.querySelector('#WonderFlixInvitePublicUrl');
+                var inviteDefaultTemplate = page.querySelector('#WonderFlixInviteDefaultTemplateUserId');
+                var inviteWarningHours = page.querySelector('#WonderFlixInviteExpiryWarningHours');
+                var invitesResult = page.querySelector('#WonderFlixInvitesResult');
+                var invitesLoaded = false;
+
+                function loadInvites() {
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        invitePublicUrl.value = config.InvitePublicUrl || '';
+                        inviteDefaultTemplate.value = config.InviteDefaultTemplateUserId || '';
+                        inviteWarningHours.value = config.InviteExpiryWarningHours === undefined || config.InviteExpiryWarningHours === null
+                            ? ''
+                            : config.InviteExpiryWarningHours;
+                        invitesLoaded = true;
+                        if (invitesResult.textContent === notLoadedMessage) {
+                            invitesResult.textContent = '';
+                        }
+                    }, function () {
+                        invitesLoaded = false;
+                        invitesResult.textContent = notLoadedMessage;
+                    });
+                }
+
+                page.addEventListener('pageshow', loadInvites);
+                loadInvites();
+
+                page.querySelector('#WonderFlixInvitesForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    invitesResult.textContent = '';
+                    if (!invitesLoaded) {
+                        invitesResult.textContent = notLoadedMessage;
+                        return false;
+                    }
+
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.InvitePublicUrl = invitePublicUrl.value.trim();
+                        config.InviteDefaultTemplateUserId = inviteDefaultTemplate.value.trim();
+                        var warningHours = parseInt(inviteWarningHours.value, 10);
+                        config.InviteExpiryWarningHours = isNaN(warningHours)
+                            ? config.InviteExpiryWarningHours
+                            : Math.min(168, Math.max(0, warningHours));
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(function (saved) {
+                        Dashboard.processPluginConfigurationUpdateResult(saved);
+                        loadInvites();
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        invitesResult.textContent = 'Settings not saved.';
                     });
                     return false;
                 });

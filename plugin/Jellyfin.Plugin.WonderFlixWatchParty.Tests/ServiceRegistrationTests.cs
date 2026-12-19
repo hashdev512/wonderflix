@@ -182,6 +182,20 @@ public class ServiceRegistrationTests
         Assert.IsType<Server.JellyfinWatchHistoryLibrary>(provider.GetRequiredService<IWatchHistoryLibrary>());
         Assert.NotNull(ActivatorUtilities.CreateInstance<Api.HistoryController>(provider));
 
+        // Inviti e scadenza account.
+        Assert.EndsWith(
+            Path.Combine("WonderFlixWatchParty", "invites.json"),
+            provider.GetRequiredService<Invites.InviteStore>().FilePath);
+        Assert.Same(provider.GetRequiredService<Invites.InviteRegistry>(), provider.GetRequiredService<Invites.InviteRegistry>());
+        Assert.Same(provider.GetRequiredService<Invites.InviteService>(), provider.GetRequiredService<Invites.InviteService>());
+        Assert.Same(provider.GetRequiredService<Invites.UserExpiryEnforcer>(), provider.GetRequiredService<Invites.UserExpiryEnforcer>());
+        Assert.IsType<Server.PluginInviteSettings>(provider.GetRequiredService<Invites.IInviteSettings>());
+        Assert.IsType<Server.JellyfinUserProvisioner>(provider.GetRequiredService<Invites.IUserProvisioner>());
+        Assert.Same(provider.GetRequiredService<Invites.InviteRegistry>(), provider.GetRequiredService<Account.AccountAdmin>().Invites);
+        Assert.Same(provider.GetRequiredService<Invites.InviteRegistry>(), provider.GetRequiredService<Account.ContactLinking>().Invites);
+        Assert.NotNull(ActivatorUtilities.CreateInstance<Api.InvitesPublicController>(provider));
+        Assert.NotNull(ActivatorUtilities.CreateInstance<Api.InvitesAdminController>(provider));
+
         // Il promemoria dei contatti, oltre ai due di prima.
         // I consigli (spec N), oltre ai tre di prima.
         // L'attività degli amici (spec O), oltre ai quattro di prima.
@@ -193,7 +207,8 @@ public class ServiceRegistrationTests
         // Gli avvisi del server (spec V), oltre ai dieci di prima.
         // I trailer (1.28), oltre agli undici di prima.
         // La cronologia personale, oltre ai dodici di prima.
-        Assert.Equal(13, provider.GetServices<IHostedService>().Count());
+        // Gli inviti e la scadenza utenti, oltre ai tredici di prima.
+        Assert.Equal(14, provider.GetServices<IHostedService>().Count());
         Assert.IsType<Server.JellyfinRestartState>(provider.GetRequiredService<IRestartState>());
     }
 }
