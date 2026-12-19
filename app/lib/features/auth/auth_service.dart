@@ -212,6 +212,20 @@ class AuthService {
     return result.user;
   }
 
+  /// Esegue l'accesso con un DeviceId nuovo su un client staccato, lasciando
+  /// intatte le credenziali della sessione corrente se la richiesta o il
+  /// limite profili falliscono.
+  Future<JellyfinUser> switchAccountWithPassword(
+      String username, String password) async {
+    final deviceId = _newDeviceId();
+    final generation = _generation;
+    final detached = _http.withCredentials(token: null, deviceId: deviceId);
+    final result =
+        await _apiFor(detached).authenticateByName(username.trim(), password);
+    await _adopt(result, deviceId, generation);
+    return result.user;
+  }
+
   /// Come [loginWithPassword]. Password e Quick Connect della stessa
   /// schermata partono con la stessa generazione: vale il primo accesso che
   /// finisce, l'altro è superato.

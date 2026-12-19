@@ -164,14 +164,14 @@ public sealed class InviteService(
             }
         }
 
-        if (provisioner.UserExistsByName(username))
-        {
-            return FailRedeem(ipKey, InviteError.UsernameTaken);
-        }
-
         if (!TryResolveTemplate(invite, out _))
         {
             return FailRedeem(ipKey, InviteError.TemplateMissing);
+        }
+
+        if (provisioner.UserExistsByName(username))
+        {
+            return FailRedeem(ipKey, InviteError.UsernameTaken);
         }
 
         DiscordMember? resolvedDiscord = null;
@@ -473,7 +473,7 @@ public sealed class InviteService(
             return InviteError.InvalidSettings;
         }
 
-        var clearDisabledAt = false;
+        var clearDisabledAt = user.Enabled;
         if (reEnable && !user.Enabled)
         {
             if (!await provisioner.SetUserEnabledAsync(userId, true, CancellationToken.None).ConfigureAwait(false))
@@ -516,9 +516,16 @@ public sealed class InviteService(
         if (enabled)
         {
             var expiry = registry.GetUserExpiry(userId);
-            if (expiry is not null && expiry.ExpiresAt <= time.GetUtcNow())
+            if (expiry is not null)
             {
-                registry.RemoveUserExpiry(userId);
+                if (expiry.ExpiresAt <= time.GetUtcNow())
+                {
+                    registry.RemoveUserExpiry(userId);
+                }
+                else if (expiry.DisabledAt is not null)
+                {
+                    registry.ClearDisabledAt(userId);
+                }
             }
         }
 

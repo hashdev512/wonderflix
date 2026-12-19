@@ -536,6 +536,30 @@ void main() {
         ),
         isNull,
       );
+      expect(
+        buildInviteUrl(
+          code: 'VIP',
+          configuredPublicUrl: 'javascript://example.com/%0aalert(1)',
+          isWeb: false,
+        ),
+        isNull,
+      );
+      expect(
+        buildInviteUrl(
+          code: 'VIP',
+          configuredPublicUrl: 'ftp://wf.example.com/wonderflix',
+          isWeb: false,
+        ),
+        isNull,
+      );
+      expect(
+        buildInviteUrl(
+          code: 'VIP',
+          configuredPublicUrl: 'https://user:pass@wf.example.com/wonderflix/',
+          isWeb: false,
+        ),
+        'https://wf.example.com/wonderflix/#/invite/VIP',
+      );
     });
 
     test('inviteFailureText copre ogni InviteFailure', () {

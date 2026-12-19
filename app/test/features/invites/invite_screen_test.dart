@@ -44,6 +44,19 @@ class _OrderRecordingSession extends FakeSessionController {
     }
     await super.loginWithPassword(username, password);
   }
+
+  @override
+  Future<void> switchAccountWithPassword(
+    String username,
+    String password,
+  ) async {
+    events.add('switch:$username:$password');
+    _attempt++;
+    if (failFirstLogin && _attempt == 1) {
+      throw const ProfileLimitException();
+    }
+    await super.loginWithPassword(username, password);
+  }
 }
 
 void main() {
@@ -409,7 +422,7 @@ void main() {
       await tester.tap(find.byKey(const Key('invite-sign-in-as')));
       await tester.pumpAndSettle();
 
-      expect(env.session.events, ['prepareLogin', 'login:peach:segreta1']);
+      expect(env.session.events, ['switch:peach:segreta1']);
       expect(env.router.routerDelegate.currentConfiguration.uri.path, '/home');
     });
 

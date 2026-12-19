@@ -57,7 +57,9 @@ String? buildInviteUrl({
   final trimmed = configuredPublicUrl.trim();
   if (trimmed.isNotEmpty) {
     final parsed = Uri.tryParse(trimmed);
-    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
+    if (parsed == null ||
+        (parsed.scheme != 'http' && parsed.scheme != 'https') ||
+        parsed.host.isEmpty) {
       return null;
     }
     return '${_cleanBase(parsed)}/#/invite/$encodedCode';
@@ -69,7 +71,6 @@ String? buildInviteUrl({
 
 String _cleanBase(Uri uri) => Uri(
       scheme: uri.scheme,
-      userInfo: uri.userInfo,
       host: uri.host,
       port: uri.hasPort ? uri.port : null,
       path: uri.path,

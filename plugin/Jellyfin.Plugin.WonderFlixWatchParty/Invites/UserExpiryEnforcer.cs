@@ -60,7 +60,17 @@ public sealed class UserExpiryEnforcer(
                 {
                     if (user.Enabled)
                     {
-                        await provisioner.SetUserEnabledAsync(record.UserId, false, cancellationToken).ConfigureAwait(false);
+                        var latest = registry.GetUserExpiry(record.UserId);
+                        if (latest is null || latest.ExpiresAt != record.ExpiresAt || latest.DisabledAt is not null)
+                        {
+                            continue;
+                        }
+
+                        var disabled = await provisioner.SetUserEnabledAsync(record.UserId, false, cancellationToken).ConfigureAwait(false);
+                        if (!disabled)
+                        {
+                            continue;
+                        }
                     }
 
                     if (registry.MarkExpiredDisabled(record.UserId, record.ExpiresAt, now))

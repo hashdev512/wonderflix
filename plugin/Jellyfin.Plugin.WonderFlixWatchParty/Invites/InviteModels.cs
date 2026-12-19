@@ -223,7 +223,13 @@ public static partial class InviteRules
             return false;
         }
 
-        cleaned = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        cleaned = new UriBuilder(uri)
+        {
+            UserName = string.Empty,
+            Password = string.Empty,
+            Query = string.Empty,
+            Fragment = string.Empty,
+        }.Uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
         return true;
     }
 

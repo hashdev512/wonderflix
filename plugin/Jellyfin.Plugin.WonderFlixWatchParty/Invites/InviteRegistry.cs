@@ -474,6 +474,23 @@ public sealed class InviteRegistry(InviteStore store, ILogger<InviteRegistry> lo
     public bool MarkExpiredDisabled(Guid userId, DateTimeOffset expectedExpiresAt, DateTimeOffset disabledAt) =>
         UpdateExpiryIfUnchanged(userId, expectedExpiresAt, record => record.DisabledAt = disabledAt);
 
+    /// <summary>Azzera <c>DisabledAt</c> senza toccare la scadenza né i flag di preavviso; true se cambiato.</summary>
+    public bool ClearDisabledAt(Guid userId)
+    {
+        lock (_lock)
+        {
+            EnsureLoaded();
+            if (!_users!.TryGetValue(userId, out var record) || record.DisabledAt is null)
+            {
+                return false;
+            }
+
+            record.DisabledAt = null;
+            Persist();
+            return true;
+        }
+    }
+
     /// <summary>
     /// Rimuove i record di scadenza degli utenti Jellyfin non più esistenti senza toccare lo storico
     /// <c>RedeemedBy</c> negli inviti.

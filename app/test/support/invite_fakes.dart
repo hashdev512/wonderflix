@@ -171,7 +171,12 @@ class FakeInviteApi implements InviteApi {
             templateUserName: inv.templateUserName,
             templateMissing: inv.templateMissing,
             revoked: input.revoked,
-            status: input.revoked ? InviteStatus.revoked : inv.status,
+            status: _statusFor(
+              revoked: input.revoked,
+              expiresAt: input.expiresAt?.toUtc(),
+              maxUses: input.maxUses,
+              uses: inv.uses,
+            ),
             redeemedBy: inv.redeemedBy,
           )
         else
@@ -185,6 +190,20 @@ class FakeInviteApi implements InviteApi {
       settings: overviewValue.settings,
     );
     return updated;
+  }
+
+  static InviteStatus _statusFor({
+    required bool revoked,
+    required DateTime? expiresAt,
+    required int? maxUses,
+    required int uses,
+  }) {
+    if (revoked) return InviteStatus.revoked;
+    if (expiresAt != null && !expiresAt.isAfter(DateTime.now().toUtc())) {
+      return InviteStatus.expired;
+    }
+    if (maxUses != null && uses >= maxUses) return InviteStatus.exhausted;
+    return InviteStatus.active;
   }
 
   @override

@@ -91,7 +91,7 @@ public sealed class InvitesHostedService(
 
             await enforcer.RunAsync(stop.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (stop is null || stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (stop is null || IsCanceledSafely(stop))
         {
         }
         catch (ObjectDisposedException)
@@ -104,6 +104,18 @@ public sealed class InvitesHostedService(
         finally
         {
             Volatile.Write(ref _running, 0);
+        }
+    }
+
+    private static bool IsCanceledSafely(CancellationTokenSource stop)
+    {
+        try
+        {
+            return stop.IsCancellationRequested;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
         }
     }
 }

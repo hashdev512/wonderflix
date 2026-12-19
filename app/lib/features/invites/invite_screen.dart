@@ -239,8 +239,12 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   Future<void> _attemptSignIn(String username, String password) async {
     final session = ref.read(sessionControllerProvider.notifier);
     try {
-      session.prepareLogin();
-      await session.loginWithPassword(username, password);
+      if (_wasSignedInAtRedeem) {
+        await session.switchAccountWithPassword(username, password);
+      } else {
+        session.prepareLogin();
+        await session.loginWithPassword(username, password);
+      }
       // `sessionRedirect` lascia passare `/invite/*`: serve uscire a mano.
       if (mounted) context.go('/home');
     } on Object catch (error) {
@@ -522,8 +526,15 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           const SizedBox(height: 8),
           TextButton(
             key: const Key('invite-back-to-login'),
-            onPressed: _busy ? null : () => context.go('/login'),
-            child: Text(l.inviteBackToLogin),
+            onPressed: _busy
+                ? null
+                : () => context
+                    .go(session is SessionSignedIn ? '/home' : '/login'),
+            child: Text(
+              session is SessionSignedIn
+                  ? l.inviteBackToApp
+                  : l.inviteBackToLogin,
+            ),
           ),
         ],
       ),

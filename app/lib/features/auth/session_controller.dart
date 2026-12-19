@@ -121,6 +121,13 @@ class SessionController extends Notifier<SessionState> {
     _signedIn(await _auth.loginWithPassword(username, password));
   }
 
+  /// Come [loginWithPassword], ma senza azzerare le credenziali attive
+  /// finché l'accesso non riesce.
+  Future<void> switchAccountWithPassword(
+      String username, String password) async {
+    _signedIn(await _auth.switchAccountWithPassword(username, password));
+  }
+
   void quickConnectApproved(JellyfinUser user) => _signedIn(user);
 
   /// Un accesso finito: si apre solo se è il profilo aperto di

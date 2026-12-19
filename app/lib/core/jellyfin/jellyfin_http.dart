@@ -69,7 +69,7 @@ class JellyfinHttp {
   /// server e stesso adattatore, le credenziali di quel profilo. Non tocca
   /// quelle di questo client e non segnala i 401 (nessun `onUnauthorized`).
   JellyfinHttp withCredentials(
-          {required String token, required String deviceId}) =>
+          {required String? token, required String deviceId}) =>
       JellyfinHttp(
         baseUrl: _baseUrl,
         clientInfo: _clientInfo,

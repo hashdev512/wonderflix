@@ -200,13 +200,18 @@ class _InviteEditorDialogState extends ConsumerState<InviteEditorDialog> {
 
   Future<void> _pickCustomExpiry() async {
     final now = clock.now();
-    final initial = _expiresAt?.toLocal() ?? now.add(const Duration(days: 7));
-    final earliest = initial.isBefore(now) ? initial : now;
+    final rawInitial = _expiresAt?.toLocal() ?? now.add(const Duration(days: 7));
+    final earliest = rawInitial.isBefore(now) ? rawInitial : now;
+    final firstDate = earliest.subtract(const Duration(days: 1));
+    final lastDate = now.add(const Duration(days: 3650));
+    final initial = rawInitial.isAfter(lastDate)
+        ? lastDate
+        : (rawInitial.isBefore(firstDate) ? firstDate : rawInitial);
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: earliest.subtract(const Duration(days: 1)),
-      lastDate: now.add(const Duration(days: 3650)),
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
