@@ -37,17 +37,23 @@ public sealed class AccountAdmin(
     IAccountSettings settings,
     InboxService inbox,
     TimeProvider time,
-    ILogger<AccountAdmin> logger)
+    ILogger<AccountAdmin> logger,
+    Invites.InviteRegistry? invites = null)
 {
+    /// <summary>Registro inviti iniettato da DI (per i test di registrazione).</summary>
+    internal Invites.InviteRegistry? Invites => invites;
+
     /// <summary>Tutti gli utenti per nome, con i loro contatti.</summary>
     public List<AdminUserDto> Users()
     {
         var all = contacts.All();
+        var expiries = invites?.GetAllUserExpiries();
         return users.GetUsers()
             .OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
             .Select(u =>
             {
                 var mine = all.GetValueOrDefault(u.Id);
+                var expiry = expiries is not null ? expiries.GetValueOrDefault(u.Id) : null;
                 return new AdminUserDto(
                     u.Id.ToString("N"),
                     u.Name,
@@ -55,7 +61,11 @@ public sealed class AccountAdmin(
                     u.Enabled,
                     mine?.Discord is { } discordContact ? new AdminDiscordDto(discordContact.Name) : null,
                     mine?.Email is { } emailContact ? new AdminEmailDto(MaskEmail(emailContact.Address)) : null,
-                    mine?.LastReminderAt);
+                    mine?.LastReminderAt,
+                    expiry?.ExpiresAt,
+                    expiry?.InviteLabel,
+                    expiry?.WarningSentAt,
+                    expiry?.DisabledAt is not null);
             })
             .ToList();
     }

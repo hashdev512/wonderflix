@@ -25,10 +25,14 @@ public sealed class ContactLinking(
     IAccountSettings settings,
     InboxService inbox,
     TimeProvider time,
-    ILogger<ContactLinking> logger)
+    ILogger<ContactLinking> logger,
+    Invites.InviteRegistry? invites = null)
 {
     /// <summary>Lunghezza massima di un indirizzo email.</summary>
     public const int MaxEmailLength = 254;
+
+    /// <summary>Registro inviti iniettato da DI (per i test di registrazione).</summary>
+    internal Invites.InviteRegistry? Invites => invites;
 
     // I nomi utente Discord di oggi: da 2 a 32 lettere, cifre, "_" e ".".
     private static readonly Regex DiscordName = new("^[A-Za-z0-9_.]{2,32}$", RegexOptions.CultureInvariant);
@@ -40,7 +44,8 @@ public sealed class ContactLinking(
         return new ContactsResponse(
             new AccountChannelsDto(settings.IsDiscordConfigured(), settings.IsEmailConfigured()),
             mine.Discord is { } discordContact ? new DiscordContactDto(discordContact.Name, discordContact.VerifiedAt) : null,
-            mine.Email is { } emailContact ? new EmailContactDto(emailContact.Address, emailContact.VerifiedAt) : null);
+            mine.Email is { } emailContact ? new EmailContactDto(emailContact.Address, emailContact.VerifiedAt) : null,
+            invites?.GetUserExpiry(userId)?.ExpiresAt);
     }
 
     /// <summary>
