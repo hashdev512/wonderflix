@@ -19,6 +19,7 @@ class PasswordLoginForm extends ConsumerStatefulWidget {
     this.initialUsername,
     this.onForgotPassword,
     this.onNotYou,
+    this.onHaveInvite,
   });
 
   /// Il nome già scritto ("Accedi di nuovo", spec K §9.3): il fuoco va alla
@@ -32,6 +33,9 @@ class PasswordLoginForm extends ConsumerStatefulWidget {
   /// "Non sei tu?" accanto all'etichetta del nome (spec §9.2); senza, il
   /// link non c'è.
   final VoidCallback? onNotYou;
+
+  /// "Hai un invito?" (nascosto sulla TV); senza, il link non c'è.
+  final VoidCallback? onHaveInvite;
 
   @override
   ConsumerState<PasswordLoginForm> createState() => _PasswordLoginFormState();
@@ -190,7 +194,9 @@ class _PasswordLoginFormState extends ConsumerState<PasswordLoginForm> {
                   )
                 : Text(l.loginSubmit),
           ),
-          if (widget.onForgotPassword != null || supportUrl != null) ...[
+          if (widget.onForgotPassword != null ||
+              supportUrl != null ||
+              (!tv && widget.onHaveInvite != null)) ...[
             const SizedBox(height: 12),
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -216,6 +222,12 @@ class _PasswordLoginFormState extends ConsumerState<PasswordLoginForm> {
                       onPressed: () => unawaited(launchUrl(supportUrl)),
                       child: Text(l.loginContactAdmin),
                     ),
+                if (!tv && widget.onHaveInvite != null)
+                  TextButton(
+                    key: const Key('login-have-invite'),
+                    onPressed: _busy ? null : widget.onHaveInvite,
+                    child: Text(l.loginHaveInvite),
+                  ),
               ],
             ),
           ],

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wonderflix/app/motion.dart';
 import 'package:wonderflix/app/providers.dart';
@@ -634,5 +635,45 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(fake.cancelLoginCalls, 0);
+  });
+
+  testWidgets('link "Hai un invito?": visibile fuori dalla TV e porta a /invite',
+      (tester) async {
+    final fake = FakeSessionController(const SessionSignedOut());
+    final router = GoRouter(
+      initialLocation: '/login',
+      routes: [
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/invite',
+          builder: (context, state) => const Scaffold(body: Text('invite-page')),
+        ),
+      ],
+    );
+    await pumpAppRouter(tester, router, overrides: [
+      sessionControllerProvider.overrideWith(() => fake),
+      quickConnectEnabledProvider.overrideWith((ref) async => false),
+      quickConnectRunnerProvider.overrideWithValue(_RecordingRunner(() => 0)),
+      profilesProvider.overrideWith(
+          () => FixedProfiles(const ProfilesState(book: ProfileBook()))),
+    ]);
+    await tester.pump();
+
+    final button = find.byKey(const Key('login-have-invite'));
+    expect(button, findsOneWidget);
+    expect(find.text('Hai un invito?'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/invite');
+    expect(find.text('invite-page'), findsOneWidget);
+  });
+
+  testWidgets('TV: link "Hai un invito?" nascosto', (tester) async {
+    await pumpLogin(tester, tv: true);
+    expect(find.byKey(const Key('login-have-invite')), findsNothing);
+    expect(find.text('Hai un invito?'), findsNothing);
   });
 }

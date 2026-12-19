@@ -17,10 +17,12 @@ import 'package:wonderflix/features/watch_party/watch_party_providers.dart';
 
 import '../support/fake_session_controller.dart';
 import '../support/home_fakes.dart';
+import '../support/invite_fakes.dart';
 import '../support/library_fakes.dart';
 import '../support/pump_app.dart';
 import '../support/test_data.dart';
 import '../support/watch_party_fakes.dart';
+import 'package:wonderflix/features/invites/invite_screen.dart';
 
 void main() {
   const signedIn = SessionSignedIn(testUser);
@@ -350,6 +352,80 @@ void main() {
         tester.widget<PeopleSearchScreen>(find.byType(PeopleSearchScreen)).term,
         'ist');
     expect(library.peopleCalls.last.$1, 'ist');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('inviti pubblici: sessionRedirect lascia passare in ogni stato', () {
+    for (final state in [
+      const SessionStarting(),
+      const SessionSignedOut(),
+      const SessionUnreachable(),
+      const SessionChoosingProfile(),
+      signedIn,
+    ]) {
+      expect(sessionRedirect(state, '/invite'), isNull,
+          reason: '$state su /invite');
+      expect(sessionRedirect(state, '/invite/marco-trial'), isNull,
+          reason: '$state su /invite/marco-trial');
+    }
+  });
+
+  test('inviti pubblici: esclusi da from e dalla TV', () {
+    for (final from in ['/invite', '/invite/marco-trial']) {
+      final splash = Uri(path: '/splash', queryParameters: {'from': from});
+      expect(sessionRedirect(signedIn, splash.toString()), '/home',
+          reason: from);
+      expect(tvRedirect(from, tv: true), '/home', reason: 'TV $from');
+      expect(tvRedirect(from, tv: false), isNull, reason: 'desktop $from');
+    }
+  });
+
+  testWidgets('/invite/marco-trial apre InviteScreen anche da disconnessi',
+      (tester) async {
+    tester.binding.platformDispatcher.defaultRouteNameTestValue =
+        '/invite/marco-trial';
+    addTearDown(
+        tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+    late GoRouter router;
+    final inviteApi = FakeInviteApi();
+    await pumpAppRouterOf(tester, (ref) => router = ref.watch(routerProvider),
+        overrides: [
+          ...homeOverrides(
+            library: FakeLibraryApi(),
+            session: FakeSessionController(const SessionSignedOut()),
+          ),
+          ...inviteTestOverrides(inviteApi),
+          watchPartyDirectoryProvider.overrideWith(FakeWatchPartyDirectory.new),
+          syncPlayApiProvider.overrideWithValue(FakeSyncPlayApi()),
+          watchPartyEventsProvider.overrideWithValue(const Stream.empty()),
+        ]);
+    await tester.pumpAndSettle();
+
+    expect(router.routerDelegate.currentConfiguration.uri.path,
+        '/invite/marco-trial');
+    final screen = tester.widget<InviteScreen>(find.byType(InviteScreen));
+    expect(screen.initialCode, 'marco-trial');
+    expect(inviteApi.calls, ['getPublic:marco-trial']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('sulla TV /invite porta a /home', (tester) async {
+    late GoRouter router;
+    await pumpAppRouterOf(tester, (ref) => router = ref.watch(routerProvider),
+        tv: true,
+        overrides: [
+          androidTvProvider.overrideWithValue(true),
+          ...homeOverrides(library: FakeLibraryApi()),
+          ...inviteTestOverrides(FakeInviteApi()),
+          watchPartyDirectoryProvider.overrideWith(FakeWatchPartyDirectory.new),
+          syncPlayApiProvider.overrideWithValue(FakeSyncPlayApi()),
+          watchPartyEventsProvider.overrideWithValue(const Stream.empty()),
+        ]);
+    router.go('/invite/marco-trial');
+    await tester.pumpAndSettle();
+
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/home');
+    expect(find.byType(InviteScreen), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

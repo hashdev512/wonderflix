@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
@@ -123,6 +124,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // scegliere.
     final canCancel = ((signedOut?.adding ?? false) && !book.isEmpty) ||
         (reloginId != null && book.profiles.length > 1);
+    // Nello stretto il logo sta sopra il pannello, che prende tutta la
+    // larghezza: affiancati servirebbero 716 punti. In TV (960×540) stanno
+    // affiancati, col logo piccolo: sopra il pannello il codice di Quick
+    // Connect uscirebbe sotto i 540.
+    final tv = FormFactor.of(context).tv;
+    final compact = FormFactor.of(context).compact;
+    final stacked = compact && !tv;
+    final gap = tv ? 12.0 : 18.0;
     // Un profilo migrato senza nome (il primo `/Users/Me` non è riuscito):
     // il nome si scrive, e il fuoco resta lì. Tornando dal recupero, il
     // nome scritto lì.
@@ -146,16 +155,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               // (fuori dalla TV ci pensa l'autofocus del campo).
               if (FormFactor.of(context).tv) _focusUsernameFrame();
             },
+      onHaveInvite: tv ? null : () => context.go('/invite'),
     );
-
-    // Nello stretto il logo sta sopra il pannello, che prende tutta la
-    // larghezza: affiancati servirebbero 716 punti. In TV (960×540) stanno
-    // affiancati, col logo piccolo: sopra il pannello il codice di Quick
-    // Connect uscirebbe sotto i 540.
-    final tv = FormFactor.of(context).tv;
-    final compact = FormFactor.of(context).compact;
-    final stacked = compact && !tv;
-    final gap = tv ? 12.0 : 18.0;
     // Lo rimette la scheda qui sotto, se c'è.
     _tabs = null;
 

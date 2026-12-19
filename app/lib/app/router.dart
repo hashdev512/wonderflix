@@ -21,6 +21,7 @@ import '../features/history/history_logic.dart';
 import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/inbox/inbox_panel.dart';
+import '../features/invites/invite_screen.dart';
 import '../features/match/match_screen.dart';
 import '../features/mylist/my_list_screen.dart';
 import '../features/mylist/my_list_view.dart';
@@ -49,12 +50,16 @@ import 'tv_shell.dart';
 
 const _entryRoutes = {'/splash', '/login', '/unreachable', '/profiles'};
 
+bool _isInvitePath(String path) =>
+    path == '/invite' || path.startsWith('/invite/');
+
 /// Dove deve stare l'utente in base allo stato di sessione.
 /// `null` = la posizione attuale va bene. La pagina dell'avvio (es. dal tocco
 /// su una notifica ad app chiusa) passa per le schermate di ingresso in
 /// `from` e si apre dopo l'accesso, al posto della Home.
 String? sessionRedirect(SessionState session, String location) {
   final uri = Uri.parse(location);
+  if (_isInvitePath(uri.path)) return null;
   final entry = _entryRoutes.contains(uri.path);
   final from = entry
       ? _returnLocation(uri.queryParameters['from'])
@@ -82,7 +87,9 @@ const _tvExcluded = {'/calendar', '/admin', '/friends', '/inbox'};
 /// valore che `app.dart` dà allo scope), salvo nei test.
 String? tvRedirect(String path, {bool? tv}) {
   if (!(tv ?? isAndroidTv)) return null;
-  return _tvExcluded.contains(path) || path.startsWith('/match/')
+  return _tvExcluded.contains(path) ||
+          path.startsWith('/match/') ||
+          _isInvitePath(path)
       ? '/home'
       : null;
 }
@@ -99,7 +106,8 @@ String? _returnLocation(String? location) {
   if (uri == null ||
       uri.hasScheme ||
       uri.hasAuthority ||
-      _entryRoutes.contains(uri.path)) {
+      _entryRoutes.contains(uri.path) ||
+      _isInvitePath(uri.path)) {
     return null;
   }
   return location;
@@ -181,6 +189,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/profiles',
           pageBuilder: (context, state) =>
               entryPage(context, state, const ProfilesScreen())),
+      GoRoute(
+          path: '/invite',
+          pageBuilder: (context, state) => entryPage(
+              context,
+              state,
+              InviteScreen(
+                  key: ValueKey(state.uri.toString()), initialCode: null))),
+      GoRoute(
+          path: '/invite/:code',
+          pageBuilder: (context, state) => entryPage(
+              context,
+              state,
+              InviteScreen(
+                  key: ValueKey(state.uri.toString()),
+                  initialCode: state.pathParameters['code']))),
       GoRoute(
         path: '/play/:id',
         pageBuilder: (context, state) => playerPage(
