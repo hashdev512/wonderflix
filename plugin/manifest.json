@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.35.0.0",
+        "changelog": "Inviti e account temporanei: gli admin possono creare, modificare e revocare link di invito con scadenza del link, limite di utilizzi, durata temporanea dell'account e utente modello per i permessi (funzione \"invites\"). Gli utenti invitati creano l'account dalla pagina pubblica di WonderFlix (con email o Discord facoltativi). Il plugin gestisce automaticamente gli avvisi di scadenza all'utente e agli admin e disattiva gli account scaduti revocandone le sessioni; gli admin possono modificare la scadenza o riattivare manualmente ogni account. Serve l'app 0.47.0 per usarli dall'interfaccia; le versioni precedenti continuano a funzionare come prima.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/davidesidoti/wonderflix/releases/download/watch-party-plugin-v1.35.0/wonderflix-watch-party_1.35.0.zip",
+        "checksum": "313a5e5338e6c3ed28844bf77ab5e05f",
+        "timestamp": "2026-12-19T23:06:28Z"
+      },
+      {
         "version": "1.34.0.0",
         "changelog": "Cronologia: il plugin registra le visioni personali di ogni utente (film ed episodi da tutti i client Jellyfin, comprese le revisioni), le unisce allo storico già presente su Jellyfin e le espone all'app tramite GET/DELETE /WonderFlixWatchParty/History (funzione \"watchHistory\"). La cronologia personale resta separata dalla condivisione dell'attività con gli amici. Serve l'app 0.46.0 per usarla dall'interfaccia; le versioni precedenti continuano a funzionare come prima.",
         "targetAbi": "10.11.0.0",
