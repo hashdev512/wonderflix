@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +15,7 @@ import '../../ui/states.dart';
 import '../../ui/user_avatar.dart';
 import '../../ui/wf_menus.dart';
 import '../auth/session_controller.dart';
+import '../invites/invite_labels.dart';
 import '../social/social_providers.dart';
 import 'account_admin_controllers.dart';
 import 'account_admin_labels.dart';
@@ -22,7 +24,10 @@ import 'admin_confirm_dialog.dart';
 import 'admin_kit.dart';
 import 'admin_link_contact_dialog.dart';
 import 'admin_widgets.dart';
+import 'invites_admin_controller.dart';
+import 'invites_admin_section.dart';
 import 'set_password_dialog.dart';
+import 'user_expiry_dialog.dart';
 
 /// Diametro dell'avatar di una tessera.
 const _avatarSize = 40.0;
@@ -54,6 +59,7 @@ class UsersTab extends ConsumerStatefulWidget {
 
 class _UsersTabState extends ConsumerState<UsersTab> {
   final _scroll = SmoothScrollController();
+  bool _showInvites = false;
 
   @override
   void dispose() {
@@ -81,6 +87,13 @@ class _UsersTabState extends ConsumerState<UsersTab> {
         ),
       );
     }
+    final hasInvites =
+        ref.watch(socialAvailabilityProvider.select((f) => f.invites));
+    final invitesCount = hasInvites
+        ? ref.watch(invitesAdminControllerProvider
+            .select((d) => d.value?.invites.length))
+        : null;
+    final showInvites = hasInvites && _showInvites;
     final me = ref.watch(sessionControllerProvider.select(
         (s) => s is SessionSignedIn ? jellyfinIdKey(s.user.id) : null));
     final updatedAt = data.updatedAt;
@@ -94,59 +107,111 @@ class _UsersTabState extends ConsumerState<UsersTab> {
       children: [
         if (widget.header case final header?)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: header),
-        if (data.stale && updatedAt != null)
+        if (!showInvites && data.stale && updatedAt != null)
           AdminStaleNote(updatedAt: updatedAt),
         AdminTabTitle(title: l.adminTabUsers, count: users.length),
         const SizedBox(height: 14),
-        const AccountRecoveryBand(),
-        if (users.isEmpty)
-          AdminEmptyText(text: l.adminUsersEmpty)
-        else
-          for (var i = 0; i < users.length; i += perRow)
-            Padding(
-              padding: const EdgeInsets.only(bottom: _tileGap),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var j = i; j < i + perRow; j++) ...[
-                    if (j > i) const SizedBox(width: _tileGap),
-                    Expanded(
-                      child: j < users.length
-                          ? AccountUserRow(
-                              key: ValueKey('user-${users[j].id}'),
-                              user: users[j],
-                              isMe: jellyfinIdKey(users[j].id) == me,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
+        if (hasInvites) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment<bool>(
+                  value: false,
+                  label: Text(
+                    '${l.adminUsersSubtabUsers} (${users.length})',
+                    key: const Key('users-subtab-users'),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ButtonSegment<bool>(
+                  value: true,
+                  label: Text(
+                    invitesCount == null
+                        ? l.adminUsersSubtabInvites
+                        : '${l.adminUsersSubtabInvites} ($invitesCount)',
+                    key: const Key('users-subtab-invites'),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              selected: {showInvites},
+              onSelectionChanged: (selection) =>
+                  setState(() => _showInvites = selection.first),
             ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (showInvites)
+          InvitesAdminSection(users: users)
+        else ...[
+          const AccountRecoveryBand(),
+          if (users.isEmpty)
+            AdminEmptyText(text: l.adminUsersEmpty)
+          else
+            for (var i = 0; i < users.length; i += perRow)
+              Padding(
+                padding: const EdgeInsets.only(bottom: _tileGap),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var j = i; j < i + perRow; j++) ...[
+                      if (j > i) const SizedBox(width: _tileGap),
+                      Expanded(
+                        child: j < users.length
+                            ? AccountUserRow(
+                                key: ValueKey('user-${users[j].id}'),
+                                user: users[j],
+                                isMe: jellyfinIdKey(users[j].id) == me,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+        ],
       ],
     );
   }
 }
 
 /// Le azioni del menu di una riga.
-enum UserAction { setPassword, sendRecovery, linkDiscord, linkEmail, unlink }
+enum UserAction {
+  setPassword,
+  sendRecovery,
+  linkDiscord,
+  linkEmail,
+  setExpiry,
+  toggleEnabled,
+  unlink,
+}
 
 /// Le azioni per [user] (spec L §9.5): "Imposta password" non sulla propria
 /// riga (per la propria Jellyfin vuole la password attuale, e c'è "Cambia
 /// password" in Impostazioni); il codice non agli admin né ai disattivati, e
 /// solo con un contatto; lo scollegamento solo con un contatto. Le
 /// associazioni per tutti, con il canale acceso (spec §5.1): sostituiscono
-/// il contatto che c'è.
-List<UserAction> userActions(AdminAccountUser user,
-        {required bool isMe,
-        bool canLinkDiscord = false,
-        bool canLinkEmail = false}) =>
+/// il contatto che c'è. Scadenza e disattivazione/riattivazione solo con gli
+/// inviti attivi e mai sulla propria riga né su altri admin.
+List<UserAction> userActions(
+  AdminAccountUser user, {
+  required bool isMe,
+  bool canLinkDiscord = false,
+  bool canLinkEmail = false,
+  bool canManageInvites = false,
+}) =>
     [
       if (!isMe) UserAction.setPassword,
       if (!user.isAdmin && user.enabled && user.hasContacts)
         UserAction.sendRecovery,
       if (canLinkDiscord) UserAction.linkDiscord,
       if (canLinkEmail) UserAction.linkEmail,
+      if (canManageInvites && !isMe && !user.isAdmin) ...[
+        UserAction.setExpiry,
+        UserAction.toggleEnabled,
+      ],
       if (user.hasContacts) UserAction.unlink,
     ];
 
@@ -268,11 +333,59 @@ class _AccountUserRowState extends ConsumerState<AccountUserRow>
     if (mounted) messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _setExpiry() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await showUserExpiryDialog(context, user: _user);
+    if (outcome == null || !mounted) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(switch (outcome) {
+        UserExpiryDialogOutcome.saved => l.adminUsersExpirySaved(_user.name),
+        UserExpiryDialogOutcome.cleared =>
+          l.adminUsersExpiryCleared(_user.name),
+      }),
+    ));
+  }
+
+  Future<void> _toggleEnabled() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final disable = _user.enabled;
+    final isExpired =
+        _user.expiresAt != null && !_user.expiresAt!.isAfter(clock.now());
+    final confirmed = await showAdminConfirmDialog(
+      context,
+      title: disable ? l.adminUsersActionDisable : l.adminUsersActionEnable,
+      message: disable
+          ? l.adminUsersDisableConfirm(_user.name)
+          : isExpired
+              ? l.adminUsersEnableExpiredConfirm(_user.name)
+              : l.adminUsersEnableConfirm(_user.name),
+      confirmLabel:
+          disable ? l.adminUsersActionDisable : l.adminUsersActionEnable,
+    );
+    if (!confirmed || !mounted) return;
+    String text;
+    try {
+      await ref
+          .read(accountUsersControllerProvider.notifier)
+          .setUserEnabled(_user.id, enabled: !disable);
+      text = disable
+          ? l.adminUsersDisabledDone(_user.name)
+          : l.adminUsersEnabledDone(_user.name);
+    } on Object catch (error) {
+      text = inviteAdminErrorText(l, error, userName: _user.name);
+    }
+    if (mounted) messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
   void _select(UserAction action) => unawaited(_run(switch (action) {
         UserAction.setPassword => _setPassword,
         UserAction.sendRecovery => _sendRecovery,
         UserAction.linkDiscord => () => _link(discord: true),
         UserAction.linkEmail => () => _link(discord: false),
+        UserAction.setExpiry => _setExpiry,
+        UserAction.toggleEnabled => _toggleEnabled,
         UserAction.unlink => _unlink,
       }));
 
@@ -282,6 +395,9 @@ class _AccountUserRowState extends ConsumerState<AccountUserRow>
         UserAction.sendRecovery => l.adminUsersSendRecovery,
         UserAction.linkDiscord => l.adminUsersLinkDiscord,
         UserAction.linkEmail => l.adminUsersLinkEmail,
+        UserAction.setExpiry => l.adminUsersActionExpiry,
+        UserAction.toggleEnabled =>
+          _user.enabled ? l.adminUsersActionDisable : l.adminUsersActionEnable,
         UserAction.unlink => l.adminUsersUnlink,
       };
 
@@ -294,14 +410,25 @@ class _AccountUserRowState extends ConsumerState<AccountUserRow>
     // non c'è (in lettura o in errore) le voci mancano.
     final canLink = ref.watch(
         socialAvailabilityProvider.select((f) => f.accountAdminLink));
+    final hasInvites =
+        ref.watch(socialAvailabilityProvider.select((f) => f.invites));
     final status =
         canLink ? ref.watch(accountAdminControllerProvider).value : null;
+    final warningHours = hasInvites
+        ? ref.watch(invitesAdminControllerProvider
+                .select((d) => d.value?.settings.expiryWarningHours)) ??
+            24
+        : 24;
     final actions = userActions(user,
         isMe: widget.isMe,
         canLinkDiscord: status?.discord.configured == true,
-        canLinkEmail: status?.email.configured == true);
+        canLinkEmail: status?.email.configured == true,
+        canManageInvites: hasInvites);
     final discord = user.discordName;
     final email = user.maskedEmail;
+    final expiresAt = hasInvites ? user.expiresAt : null;
+    final inviteLabel = hasInvites ? user.inviteLabel?.trim() : null;
+    final now = expiresAt != null ? clock.now() : null;
     final tile = Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -348,6 +475,35 @@ class _AccountUserRowState extends ConsumerState<AccountUserRow>
                   Text(l.adminUsersNoContact,
                       style:
                           const TextStyle(color: WfColors.gold, fontSize: 12)),
+                // Scadenza dell'account sotto la riga del nome: evita overflow
+                // anche su schermi stretti (420px).
+                if (expiresAt != null && now != null)
+                  Text(
+                    !expiresAt.isAfter(now)
+                        ? l.adminUsersExpiredBadge
+                        : l.adminUsersExpiresIn(
+                            formatTimeUntil(l, expiresAt, now),
+                          ),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: !expiresAt.isAfter(now)
+                          ? WfColors.error
+                          : expiresAt.difference(now) <=
+                                  Duration(hours: warningHours)
+                              ? WfColors.gold
+                              : WfColors.creamMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                if (inviteLabel != null && inviteLabel.isNotEmpty)
+                  Text(
+                    inviteLabel,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: WfColors.creamMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
               ],
             ),
           ),
