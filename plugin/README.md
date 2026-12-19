@@ -339,15 +339,54 @@ uscite in arrivo.
   inode di `stat` (Jellyfin vede gli stessi percorsi del seedbox).
 - **Funzioni:** `GET Info` annuncia quello che il plugin sa fare; dalla 1.5.0
   ci sono sempre anche `collections` e `avatars`, dalla 1.6.0 anche
-  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`), dalla 1.32.0 anche `matchMemberInvites` (subito dopo `accountAdminLink`); `upcomingSeries` e `upcomingMovies`
+  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`), dalla 1.32.0 anche `matchMemberInvites` (subito dopo `accountAdminLink`), e la funzione `invites` (sempre presente); `upcomingSeries` e `upcomingMovies`
   solo con Sonarr e Radarr configurati, e `calendar` con almeno uno dei due. Gli endpoint delle saghe e delle
   immagini sono aperti a ogni utente che ha fatto l'accesso. Quelli di
   `account` dipendono dalla rotta: `Account/Contacts` per ogni utente che ha
   fatto l'accesso (con la password attuale per cambiare i contatti),
   `Account/Recovery` senza accesso, `Account/Admin` solo per gli admin. Quelli
+  di `invites` sono `Invites/Public` senza accesso e `Invites/Admin` solo per
+  gli admin. Quelli
   di `Home` e `Upcoming` sono aperti a ogni utente che ha fatto l'accesso,
   tranne le scritture (`POST Home/Layout`, `POST Upcoming/Test`), solo per gli
   admin. Quelli di `Recommendations` hanno la stessa policy degli amici. Quelli di `Activity` hanno la stessa policy degli amici. Quelli di `Match` hanno la stessa policy degli amici. Quelli di `Ratings` hanno la stessa policy degli amici, tranne `Ratings/Admin`, solo per l'admin. Quelli di `Downloads` e di `Space` sono solo per l'admin.
+- **Inviti e account temporanei:** sistema di inviti integrato (simile a
+  jfa-go) per creare nuovi account da WonderFlix Web (`/#/invite/{codice}`),
+  con slug casuale o personalizzabile, scadenza del link, limite di usi,
+  durata opzionale dell'account creato e utente modello Jellyfin da cui
+  copiare `UserPolicy` e `UserConfiguration` (forzando sempre
+  `IsAdministrator = false`, `IsDisabled = false` e
+  `InvalidLoginAttemptCount = 0`).
+  - **Dati:** inviti, riscatti e scadenze degli account stanno in
+    `plugins/configurations/WonderFlixWatchParty/invites.json` (scrittura
+    atomica via `.tmp`; un file illeggibile diventa `invites.json.bad` e il
+    plugin riparte vuoto).
+  - **Configurazione** (sezione Inviti della pagina del plugin):
+    `InvitePublicUrl` (URL pubblico base di WonderFlix Web, per esempio
+    `https://host/wonderflix`), `InviteDefaultTemplateUserId` (id utente
+    modello predefinito; se l'utente configurato manca il riscatto è
+    rifiutato con `409 TemplateMissing`) e `InviteExpiryWarningHours` (ore
+    prima della scadenza per i preavvisi, tra 0 e 168; predefinito 24, 0 li
+    spegne).
+  - **Scadenza automatica e notifiche:** un servizio in background controlla
+    ogni minuto le scadenze. Entrando nella finestra di preavviso manda agli
+    admin l'avviso inbox/push `AccountExpiring` (una sola volta per finestra,
+    tracciato in `AdminWarningSentAt` indipendentemente dai contatti
+    dell'utente) e all'utente un promemoria su Discord o email (se collegati,
+    tracciato in `WarningSentAt`, con un'ora di attesa in caso di errore). A
+    scadenza disattiva l'account, chiude tutte le sessioni attive, invia
+    l'avviso di scadenza all'utente e manda agli admin `AccountExpired` (gli
+    admin non vengono mai disattivati). Alla creazione di un account da invito
+    gli admin ricevono `InviteUsed`. Prorogare la scadenza azzera entrambi i
+    flag di preavviso.
+  - **Endpoint:** senza accesso `GET Invites/Public/{code}` e
+    `POST Invites/Public/{code}/Redeem` (limite 8 KB, rate limit per IP e
+    globale, mai `404` per errori applicativi); solo admin
+    `GET/POST Invites/Admin`, `PUT/DELETE Invites/Admin/{inviteId}`,
+    `PUT Invites/Admin/Settings`, `PUT Invites/Admin/Users/{userId}/Expiry` e
+    `PUT Invites/Admin/Users/{userId}/Enabled`. `Account/Admin/Users` include
+    i campi opzionali di scadenza e `Account/Contacts` espone
+    `AccountExpiresAt`.
 - **Trailer** (dalla 1.28.0): i trailer si guardano dentro l'app. Il plugin
   trova il video YouTube (quello già sull'elemento, altrimenti quello che
   Seerr dà per il titolo in italiano), lo scarica una volta sola per tutti
