@@ -58,6 +58,12 @@ class ImageUrls {
   ImageRef backdropOf(String itemId, {int maxWidth = 640}) => ImageRef(
       '$_base/Items/$itemId/Images/Backdrop/0?maxWidth=$maxWidth&quality=90');
 
+  /// Sfondo di un elemento di cui si conoscono id e tag (cronologia visioni):
+  /// con il tag l'immagine si rinnova quando cambia.
+  ImageRef backdropWithTag(String itemId, String tag, {int maxWidth = 1920}) =>
+      ImageRef(
+          '$_base/Items/$itemId/Images/Backdrop/0?tag=$tag&maxWidth=$maxWidth&quality=90');
+
   /// Immagine di un utente (spec K §10.5). Il server non la ridimensiona (si
   /// decodifica alla dimensione mostrata) e non chiede l'accesso; con il tag
   /// l'indirizzo cambia quando cambia l'immagine.

@@ -38,6 +38,15 @@ class FakeLibraryApi implements LibraryApi {
   /// Il `limit` di ogni [playedMovies].
   final playedMoviesCalls = <int>[];
 
+  /// Visioni paginate, per [playedHistory].
+  List<JellyfinItem> playedHistoryItems = [];
+
+  /// Totale che [playedHistory] dichiara (default: `playedHistoryItems.length`).
+  int? playedHistoryTotal;
+
+  /// Ogni [playedHistory]: partenza, limite.
+  final playedHistoryCalls = <(int startIndex, int limit)>[];
+
   /// Simili di ogni titolo; un titolo assente usa [similarItems].
   final Map<String, List<JellyfinItem>> similarById = {};
 
@@ -289,6 +298,15 @@ class FakeLibraryApi implements LibraryApi {
   Future<List<JellyfinItem>> playHistory(String userId, {required int limit}) {
     playHistoryCalls.add(limit);
     return _answer(() => playHistoryItems);
+  }
+
+  @override
+  Future<ItemPage> playedHistory(String userId,
+      {int startIndex = 0, int limit = 500}) {
+    playedHistoryCalls.add((startIndex, limit));
+    return _answer(() => pageOf(
+        playedHistoryItems.skip(startIndex).take(limit).toList(),
+        playedHistoryTotal ?? playedHistoryItems.length));
   }
 
   @override

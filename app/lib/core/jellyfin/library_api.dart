@@ -212,6 +212,29 @@ class LibraryApi {
         'enableUserData': false,
       }));
 
+  /// Le visioni dell'utente paginate per la Cronologia (fallback quando il
+  /// plugin non espone `watchHistory`).
+  Future<ItemPage> playedHistory(String userId,
+      {int startIndex = 0, int limit = 500}) async {
+    final data = await _http.get('/Items', query: {
+      ...cardImageParams,
+      'userId': userId,
+      'includeItemTypes': 'Movie,Episode',
+      'isPlayed': true,
+      'sortBy': 'DatePlayed',
+      'sortOrder': 'Descending',
+      'recursive': true,
+      'startIndex': startIndex,
+      'limit': limit,
+      'enableTotalRecordCount': true,
+      'enableUserData': true,
+    });
+    return parseJson(
+        data,
+        (json) => ItemPage(
+            _items(json), (json['TotalRecordCount'] as num?)?.toInt() ?? 0));
+  }
+
   /// I film visti dall'utente, dal più recente (spec M §8.3, "Continua la
   /// saga"): servono solo gli id, quindi niente campi in più.
   Future<List<JellyfinItem>> playedMovies(String userId,

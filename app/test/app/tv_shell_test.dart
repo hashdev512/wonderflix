@@ -30,6 +30,7 @@ const _navRoutes = [
   '/series',
   'tonight',
   '/mylist',
+  '/history',
   '/requests',
 ];
 
@@ -116,6 +117,7 @@ void main() {
                 ),
               ),
             ),
+            page('/history'),
             page('/requests'),
             page(
               '/search',
@@ -248,6 +250,7 @@ void main() {
       'Serie',
       'Stasera',
       'La mia lista',
+      'Cronologia',
       'Richieste',
     ]) {
       expect(find.text(label), findsNothing, reason: label);
@@ -273,7 +276,13 @@ void main() {
     bool focused(Finder f) => Focus.of(tester.element(f)).hasPrimaryFocus;
     double width() => tester.getSize(find.byType(TvSidebar)).width;
     final account = find.byKey(const Key('tv-account'));
-    final down = [nav('tonight'), nav('/mylist'), nav('/requests'), account];
+    final down = [
+      nav('tonight'),
+      nav('/mylist'),
+      nav('/history'),
+      nav('/requests'),
+      account,
+    ];
     for (final f in down) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
@@ -288,6 +297,7 @@ void main() {
 
     for (final f in [
       nav('/requests'),
+      nav('/history'),
       nav('/mylist'),
       nav('tonight'),
       nav('/series'),

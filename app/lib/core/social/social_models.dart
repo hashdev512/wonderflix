@@ -74,6 +74,9 @@ abstract final class PluginFeatures {
 
   /// Le notifiche push e le preferenze per tipo (spec V §4.1).
   static const push = 'push';
+
+  /// La cronologia personale delle visioni.
+  static const watchHistory = 'watchHistory';
 }
 
 /// Risposta di `GET /WonderFlixWatchParty/Info`, con le funzioni.

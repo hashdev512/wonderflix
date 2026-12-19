@@ -418,9 +418,11 @@ class _NavItem extends StatelessWidget {
 }
 
 /// Esegue una voce del menu del profilo o di "Altro": una rotta (`/movies`)
-/// o `settings`, `admin`, `switch`, `add`, `logout`.
+/// o `history`, `settings`, `admin`, `switch`, `add`, `logout`.
 void runUserMenuAction(BuildContext context, WidgetRef ref, String value) {
   switch (value) {
+    case 'history':
+      context.go('/history');
     case 'settings':
       context.go('/settings');
     case 'admin':
@@ -462,6 +464,16 @@ class _UserMenu extends ConsumerWidget {
       popUpAnimationStyle: wfPopUpAnimation(context),
       onSelected: (value) => runUserMenuAction(context, ref, value),
       itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'history',
+          child: Row(
+            children: [
+              const Icon(LucideIcons.history, size: 18, color: WfColors.cream),
+              const SizedBox(width: 12),
+              Text(l.navHistory),
+            ],
+          ),
+        ),
         PopupMenuItem(
           value: 'settings',
           child: Row(

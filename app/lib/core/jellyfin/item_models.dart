@@ -63,6 +63,8 @@ class UserItemData {
     this.playbackPositionTicks = 0,
     this.playedPercentage,
     this.unplayedItemCount,
+    this.lastPlayedDate,
+    this.playCount = 0,
   });
 
   factory UserItemData.fromJson(Map<String, dynamic>? json) {
@@ -73,6 +75,8 @@ class UserItemData {
       playbackPositionTicks: _int(json['PlaybackPositionTicks']) ?? 0,
       playedPercentage: _double(json['PlayedPercentage']),
       unplayedItemCount: _int(json['UnplayedItemCount']),
+      lastPlayedDate: _date(json['LastPlayedDate']),
+      playCount: _int(json['PlayCount']) ?? 0,
     );
   }
 
@@ -81,6 +85,8 @@ class UserItemData {
   final int playbackPositionTicks;
   final double? playedPercentage;
   final int? unplayedItemCount;
+  final DateTime? lastPlayedDate;
+  final int playCount;
 
   Duration get playbackPosition => ticksToDuration(playbackPositionTicks);
 
@@ -110,6 +116,8 @@ class UserItemData {
             playbackPositionTicks ?? this.playbackPositionTicks,
         playedPercentage: playedPercentage ?? this.playedPercentage,
         unplayedItemCount: unplayedItemCount,
+        lastPlayedDate: lastPlayedDate,
+        playCount: playCount,
       );
 }
 

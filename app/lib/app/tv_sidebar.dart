@@ -25,9 +25,9 @@ const _entryHeight = 48.0;
 const _rowWidth = tvSidebarExpandedWidth - 16 - 32;
 
 /// Barra laterale della TV: Cerca, Home, Film, Serie, Stasera, La mia lista,
-/// Richieste (solo con Seerr) e in fondo l'avatar. Chiusa mostra le icone; si
-/// allarga con i nomi quando una voce ha il focus. Sta sopra il contenuto
-/// (lo allarga senza spostarlo).
+/// Cronologia, Richieste (solo con Seerr) e in fondo l'avatar. Chiusa mostra
+/// le icone; si allarga con i nomi quando una voce ha il focus. Sta sopra il
+/// contenuto (lo allarga senza spostarlo).
 ///
 /// [onSelect] riceve la rotta della voce o [tvTonightEntry].
 class TvSidebar extends ConsumerStatefulWidget {
@@ -91,7 +91,13 @@ class TvSidebarState extends ConsumerState<TvSidebar> {
   /// Dà il focus alla voce della pagina [location], o alla prima.
   void focusEntryFor(String location) {
     final routes = [
-      '/search', '/home', '/movies', '/series', '/mylist', '/requests', //
+      '/search',
+      '/home',
+      '/movies',
+      '/series',
+      '/mylist',
+      '/history',
+      '/requests',
     ];
     final route = routes.firstWhere(
       location.startsWith,
@@ -115,6 +121,7 @@ class TvSidebarState extends ConsumerState<TvSidebar> {
       (route: '/series', label: l.navSeries, icon: LucideIcons.tv),
       (route: tvTonightEntry, label: l.navTonight, icon: LucideIcons.dices),
       (route: '/mylist', label: l.navMyList, icon: LucideIcons.heart),
+      (route: '/history', label: l.navHistory, icon: LucideIcons.history),
       // Solo con le richieste con Seerr.
       if (ref.watch(requestsAvailableProvider))
         (

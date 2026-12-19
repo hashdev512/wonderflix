@@ -155,6 +155,23 @@ void main() {
     expect(withParty.read(socialAvailabilityProvider).reports, isTrue);
   });
 
+  test('Info con la cronologia: watchHistory vale anche senza accesso ai watch party',
+      () async {
+    api.install(features: const {PluginFeatures.watchHistory});
+    final c = container(
+        session: const SessionSignedIn(JellyfinUser(
+            id: 'u1', name: 'Mario', syncPlayAccess: SyncPlayAccess.none)));
+    await pumpEventQueue();
+    expect(c.read(socialAvailabilityProvider),
+        const SocialFeatures(watchHistory: true));
+    expect(const SocialFeatures(watchHistory: true),
+        isNot(const SocialFeatures()));
+    expect(const SocialFeatures(watchHistory: true).hashCode,
+        const SocialFeatures(watchHistory: true).hashCode);
+    expect(const SocialFeatures(watchHistory: true).toString(),
+        contains('watchHistory: true'));
+  });
+
   test('Info con le richieste: funzione requests, anche senza watch party',
       () async {
     api.install(features: const {PluginFeatures.inbox, PluginFeatures.requests});

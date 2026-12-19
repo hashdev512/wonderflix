@@ -17,6 +17,8 @@ import '../features/catalog/catalog_screen.dart';
 import '../features/collections/collection_screen.dart';
 import '../features/detail/item_detail_screen.dart';
 import '../features/friends/friends_panel.dart';
+import '../features/history/history_logic.dart';
+import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/inbox/inbox_panel.dart';
 import '../features/match/match_screen.dart';
@@ -263,6 +265,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                   MyListScreen(
                       key: const ValueKey('mylist'),
                       tab: MyListTab.parse(state.uri.queryParameters['kind'])),
+                  underBar: false)),
+          GoRoute(
+              path: '/history',
+              pageBuilder: (context, state) => shellPage(
+                  context,
+                  state,
+                  HistoryScreen(
+                      key: const ValueKey('history'),
+                      tab: HistoryTab.parse(state.uri.queryParameters['kind']),
+                      month: HistoryMonth.parse(
+                          state.uri.queryParameters['month'])),
                   underBar: false)),
           GoRoute(
               path: '/requests',

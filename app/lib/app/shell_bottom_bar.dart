@@ -120,6 +120,7 @@ class _MoreSheet extends ConsumerWidget {
         // Solo con il calendario del plugin (1.13.0).
         if (ref.watch(calendarAvailableProvider))
           entry('/calendar', l.navCalendar, LucideIcons.calendarDays),
+        entry('/history', l.navHistory, LucideIcons.history),
         entry('settings', l.menuSettings, LucideIcons.settings),
         // Solo per gli admin di Jellyfin (spec J §7).
         if (user?.isAdministrator ?? false)
