@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:wonderflix/core/jellyfin/jellyfin_http.dart';
 import 'package:wonderflix/core/social/account_api.dart';
 import 'package:wonderflix/core/social/account_models.dart';
 import 'package:wonderflix/features/auth/session_controller.dart';
+import 'package:wonderflix/features/invites/invite_labels.dart';
 import 'package:wonderflix/features/settings/account_settings_section.dart';
 
 import '../../support/account_fakes.dart';
@@ -324,5 +326,109 @@ void main() {
 
     expect(adapter.requests.last.path, '/QuickConnect/Authorize');
     expect(find.text('Dispositivo autorizzato.'), findsOneWidget);
+  });
+
+  testWidgets('account senza scadenza: nessun banner di scadenza',
+      (tester) async {
+    api.contactsResult = const AccountContacts(
+      discordAvailable: true,
+      emailAvailable: true,
+    );
+    await pumpSection(tester);
+
+    expect(
+      find.byKey(const Key('settings-account-expiry-banner')),
+      findsNothing,
+    );
+    expect(api.contactsCalls, 1);
+  });
+
+  testWidgets('account a scadenza lontana (> 2 giorni): mostra la data',
+      (tester) async {
+    final now = DateTime.utc(2026, 12, 19, 12);
+    final expiresAt = now.add(const Duration(days: 10));
+    final expectedDate =
+        formatExpiryDate(expiresAt, locale: const Locale('it'));
+    await withClock(Clock.fixed(now), () async {
+      api.contactsResult = AccountContacts(
+        discordAvailable: true,
+        emailAvailable: true,
+        accountExpiresAt: expiresAt,
+      );
+      await pumpSection(tester);
+
+      final banner = find.byKey(const Key('settings-account-expiry-banner'));
+      expect(banner, findsOneWidget);
+      expect(
+        find.text('Il tuo account scade il $expectedDate.'),
+        findsOneWidget,
+      );
+      expect(api.contactsCalls, 1);
+    });
+  });
+
+  testWidgets('account in scadenza (<= 2 giorni): mostra tempo rimasto e data',
+      (tester) async {
+    final now = DateTime.utc(2026, 12, 19, 12);
+    final expiresAt = now.add(const Duration(hours: 18));
+    final expectedDate =
+        formatExpiryDate(expiresAt, locale: const Locale('it'));
+    await withClock(Clock.fixed(now), () async {
+      api.contactsResult = AccountContacts(
+        discordAvailable: true,
+        emailAvailable: true,
+        accountExpiresAt: expiresAt,
+      );
+      await pumpSection(tester);
+
+      final banner = find.byKey(const Key('settings-account-expiry-banner'));
+      expect(banner, findsOneWidget);
+      expect(
+        find.textContaining('Il tuo account scade tra 18 ore.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(expectedDate), findsOneWidget);
+      expect(api.contactsCalls, 1);
+    });
+  });
+
+  testWidgets('account con scadenza già passata: mostra data senza "scade tra"',
+      (tester) async {
+    final now = DateTime.utc(2026, 12, 19, 12);
+    final expiresAt = now.subtract(const Duration(hours: 2));
+    final expectedDate =
+        formatExpiryDate(expiresAt, locale: const Locale('it'));
+    await withClock(Clock.fixed(now), () async {
+      api.contactsResult = AccountContacts(
+        discordAvailable: true,
+        emailAvailable: true,
+        accountExpiresAt: expiresAt,
+      );
+      await pumpSection(tester);
+
+      expect(
+        find.text('Il tuo account scade il $expectedDate.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('scade tra'), findsNothing);
+      expect(api.contactsCalls, 1);
+    });
+  });
+
+  testWidgets(
+      'funzione account spenta: nessuna chiamata contacts e nessun banner',
+      (tester) async {
+    api.contactsResult = AccountContacts(
+      discordAvailable: true,
+      emailAvailable: true,
+      accountExpiresAt: DateTime.utc(2026, 12, 25, 12),
+    );
+    await pumpSection(tester, available: false);
+
+    expect(api.contactsCalls, 0);
+    expect(
+      find.byKey(const Key('settings-account-expiry-banner')),
+      findsNothing,
+    );
   });
 }

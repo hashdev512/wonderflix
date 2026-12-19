@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/social/account_models.dart';
 import '../../core/social/plugin_admin_models.dart';
+import '../social/social_providers.dart';
 import 'admin_providers.dart';
 import 'admin_tab_controller.dart';
 
@@ -42,6 +43,25 @@ class AccountUsersController
   /// sessioni dell'utente.
   Future<void> setPassword(String userId, String password) => act(() =>
       ref.read(authApiProvider).changePassword(userId, newPassword: password));
+
+  /// Imposta o rimuove la scadenza dell'account tramite il plugin inviti.
+  Future<void> setUserExpiry(
+    String userId, {
+    DateTime? expiresAt,
+    bool reEnable = true,
+  }) =>
+      act(() => ref.read(inviteApiProvider).setUserExpiry(
+            userId,
+            expiresAt: expiresAt,
+            reEnable: reEnable,
+          ));
+
+  /// Disattiva o riattiva l'account tramite il plugin inviti.
+  Future<void> setUserEnabled(String userId, {required bool enabled}) => act(
+        () => ref
+            .read(inviteApiProvider)
+            .setUserEnabled(userId, enabled: enabled),
+      );
 }
 
 final accountUsersControllerProvider = NotifierProvider.autoDispose<
