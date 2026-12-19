@@ -38,6 +38,9 @@ internal sealed class TempFolder : IDisposable
     /// <summary>Percorso di notifications.json, accanto a inbox.json.</summary>
     public string NotificationsFile => System.IO.Path.Combine(Path, "WonderFlixWatchParty", "notifications.json");
 
+    /// <summary>Percorso di invites.json, accanto a inbox.json.</summary>
+    public string InvitesFile => System.IO.Path.Combine(Path, "WonderFlixWatchParty", "invites.json");
+
     public void Dispose()
     {
         if (Directory.Exists(Path))
