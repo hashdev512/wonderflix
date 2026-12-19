@@ -172,6 +172,23 @@ void main() {
         contains('watchHistory: true'));
   });
 
+  test('Info con gli inviti: invites vale anche senza accesso ai watch party',
+      () async {
+    api.install(features: const {PluginFeatures.invites});
+    final c = container(
+        session: const SessionSignedIn(JellyfinUser(
+            id: 'u1', name: 'Mario', syncPlayAccess: SyncPlayAccess.none)));
+    await pumpEventQueue();
+    expect(c.read(socialAvailabilityProvider),
+        const SocialFeatures(invites: true));
+    expect(const SocialFeatures(invites: true), isNot(const SocialFeatures()));
+    expect(const SocialFeatures(invites: true).hashCode,
+        const SocialFeatures(invites: true).hashCode);
+    expect(const SocialFeatures(invites: true).toString(),
+        contains('invites: true'));
+    expect(SocialFeatures.none.invites, isFalse);
+  });
+
   test('Info con le richieste: funzione requests, anche senza watch party',
       () async {
     api.install(features: const {PluginFeatures.inbox, PluginFeatures.requests});

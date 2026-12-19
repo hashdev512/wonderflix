@@ -280,8 +280,9 @@ void main() {
           PluginFeatures.friends,
           PluginFeatures.parties,
           PluginFeatures.inbox,
+          PluginFeatures.invites,
         }),
-        'amici, party, notifiche');
+        'amici, party, notifiche, inviti');
   });
 
   test('buildDiagnostics: riga delle funzioni del plugin', () {

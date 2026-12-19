@@ -14,7 +14,7 @@ import 'notification_prefs_controller.dart';
 import 'settings_kit.dart';
 
 /// I tipi per gruppo, come le destinazioni del plugin: i 10 per tutti, le
-/// richieste da approvare e i 9 solo per gli admin. Un tipo che l'app non
+/// richieste da approvare e i 12 solo per gli admin. Un tipo che l'app non
 /// conosce non ha etichetta e non si mostra.
 const _forYou = {
   'Invite',
@@ -38,6 +38,9 @@ const _admin = {
   'DiskAlmostFull',
   'RecoveryStarted',
   'RecoveryBlocked',
+  'InviteUsed',
+  'AccountExpiring',
+  'AccountExpired',
   'RestartPending',
 };
 
@@ -61,6 +64,9 @@ String _label(AppLocalizations l, String type) => switch (type) {
       'DiskAlmostFull' => l.notifPrefDiskAlmostFull,
       'RecoveryStarted' => l.notifPrefRecoveryStarted,
       'RecoveryBlocked' => l.notifPrefRecoveryBlocked,
+      'InviteUsed' => l.notifPrefInviteUsed,
+      'AccountExpiring' => l.notifPrefAccountExpiring,
+      'AccountExpired' => l.notifPrefAccountExpired,
       'RestartPending' => l.notifPrefRestartPending,
       _ => type,
     };

@@ -97,6 +97,17 @@ void main() {
         id: 'a8', seq: 3, createdAt: _at, read: false, userName: 'Garg'),
     RecoveryBlockedEntry(
         id: 'a9', seq: 2, createdAt: _at, read: false, everyone: true),
+    InviteUsedEntry(
+        id: 'a11',
+        seq: 11,
+        createdAt: _at,
+        read: false,
+        userName: 'Alice',
+        inviteLabel: 'VIP'),
+    AccountExpiringEntry(
+        id: 'a12', seq: 12, createdAt: _at, read: false, userName: 'Bob'),
+    AccountExpiredEntry(
+        id: 'a13', seq: 13, createdAt: _at, read: false, userName: 'Carla'),
     RestartPendingEntry(id: 'a10', seq: 1, createdAt: _at, read: false),
   ];
 
@@ -162,6 +173,21 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is SystemAvatar && !w.alarm),
         findsOneWidget);
     expect(find.text('Apri'), findsNWidgets(2));
+  });
+
+  testWidgets('inviti e scadenze usano le icone userPlus, clock e userX',
+      (tester) async {
+    await pumpPanel(tester, [
+      InviteUsedEntry(
+          id: 'iu', seq: 3, createdAt: _at, read: false, userName: 'Alice'),
+      AccountExpiringEntry(
+          id: 'ae1', seq: 2, createdAt: _at, read: false, userName: 'Bob'),
+      AccountExpiredEntry(
+          id: 'ae2', seq: 1, createdAt: _at, read: false, userName: 'Carla'),
+    ]);
+    expect(find.byIcon(LucideIcons.userPlus), findsOneWidget);
+    expect(find.byIcon(LucideIcons.clock), findsOneWidget);
+    expect(find.byIcon(LucideIcons.userX), findsOneWidget);
   });
 
   testWidgets('nel layout stretto (360) il testo va a capo senza overflow',

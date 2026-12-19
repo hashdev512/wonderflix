@@ -13,6 +13,9 @@ bool isServerEntry(InboxEntry entry) => switch (entry) {
   RestartPendingEntry() ||
   RecoveryStartedEntry() ||
   RecoveryBlockedEntry() ||
+  InviteUsedEntry() ||
+  AccountExpiringEntry() ||
+  AccountExpiredEntry() ||
   RequestPendingEntry() ||
   ReportPendingEntry() => true,
   InviteEntry() ||

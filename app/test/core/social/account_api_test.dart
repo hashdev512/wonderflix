@@ -41,6 +41,18 @@ void main() {
     expect(contacts.isAvailable(AccountChannel.email), isFalse);
     expect(contacts.contactOf(AccountChannel.discord), 'garg');
     expect(contacts.contactOf(AccountChannel.email), isNull);
+    expect(contacts.accountExpiresAt, isNull);
+  });
+
+  test('contatti: legge AccountExpiresAt in UTC se presente', () async {
+    adapter.handler = (_) => const FakeResponse(200, {
+          'Channels': {'Discord': false, 'Email': false},
+          'AccountExpiresAt': '2027-01-10T12:00:00+02:00',
+        });
+
+    final contacts = await api.contacts();
+
+    expect(contacts.accountExpiresAt, DateTime.utc(2027, 1, 10, 10));
   });
 
   test('collegamento: Start con destinatario, password e lingua', () async {

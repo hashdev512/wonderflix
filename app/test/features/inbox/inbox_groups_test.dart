@@ -8,7 +8,7 @@ import '../../support/social_fakes.dart';
 void main() {
   final t = DateTime.utc(2026, 11, 16);
 
-  // Tutti i 20 tipi: 10 in Server, 10 in Per te (constraints della fase 5).
+  // Tutti i 23 tipi: 13 in Server, 10 in Per te (constraints della fase 5).
   final server = <InboxEntry>[
     DownloadNeedsYouEntry(
       id: 'a',
@@ -42,6 +42,27 @@ void main() {
     RestartPendingEntry(id: 'f', seq: 1, createdAt: t, read: false),
     RecoveryStartedEntry(id: 'g', seq: 1, createdAt: t, read: false),
     RecoveryBlockedEntry(id: 'h', seq: 1, createdAt: t, read: false),
+    InviteUsedEntry(
+      id: 'iu',
+      seq: 1,
+      createdAt: t,
+      read: false,
+      userName: 'Alice',
+    ),
+    AccountExpiringEntry(
+      id: 'ae1',
+      seq: 1,
+      createdAt: t,
+      read: false,
+      userName: 'Alice',
+    ),
+    AccountExpiredEntry(
+      id: 'ae2',
+      seq: 1,
+      createdAt: t,
+      read: false,
+      userName: 'Alice',
+    ),
     testRequestPending(),
     ReportPendingEntry(
       id: 'p',
@@ -88,11 +109,11 @@ void main() {
     ),
   ];
 
-  test('i 20 tipi, uno per tipo', () {
+  test('i 23 tipi, uno per tipo', () {
     final types = {
       for (final e in [...server, ...forYou]) e.runtimeType,
     };
-    expect(types, hasLength(20));
+    expect(types, hasLength(23));
   });
 
   for (final e in server) {

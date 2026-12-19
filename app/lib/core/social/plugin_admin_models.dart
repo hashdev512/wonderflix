@@ -94,10 +94,14 @@ class AdminAccountUser {
     this.discordName,
     this.maskedEmail,
     this.lastReminderAt,
+    this.expiresAt,
+    this.inviteLabel,
+    this.warningSentAt,
+    this.expiredDisabled = false,
   });
 
-  /// `Id`, `Name`, `IsAdmin` ed `Enabled` ci devono essere; i contatti e
-  /// l'ultimo promemoria no.
+  /// `Id`, `Name`, `IsAdmin` ed `Enabled` ci devono essere; i contatti,
+  /// l'ultimo promemoria e i campi degli inviti no.
   factory AdminAccountUser.fromJson(Map<String, dynamic> json) =>
       AdminAccountUser(
         id: _required<String>(json, 'Id'),
@@ -109,6 +113,10 @@ class AdminAccountUser {
         maskedEmail: jsonString(
             jsonMap(json['Email']) ?? const <String, dynamic>{}, 'Masked'),
         lastReminderAt: jsonDate(json, 'LastReminderAt'),
+        expiresAt: jsonDate(json, 'ExpiresAt')?.toUtc(),
+        inviteLabel: jsonString(json, 'InviteLabel'),
+        warningSentAt: jsonDate(json, 'WarningSentAt')?.toUtc(),
+        expiredDisabled: json['ExpiredDisabled'] as bool? ?? false,
       );
 
   /// Nel formato `N` di Jellyfin.
@@ -125,6 +133,18 @@ class AdminAccountUser {
   final String? maskedEmail;
 
   final DateTime? lastReminderAt;
+
+  /// Scadenza dell'account in UTC; `null` se non scade.
+  final DateTime? expiresAt;
+
+  /// Etichetta dell'invito con cui è stato creato l'account; `null` se assente.
+  final String? inviteLabel;
+
+  /// Ultimo invio dell'avviso di scadenza imminente (UTC).
+  final DateTime? warningSentAt;
+
+  /// `true` se l'account è stato disattivato automaticamente per scadenza.
+  final bool expiredDisabled;
 
   bool get hasContacts => discordName != null || maskedEmail != null;
 }

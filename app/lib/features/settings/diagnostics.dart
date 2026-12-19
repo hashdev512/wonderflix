@@ -61,6 +61,7 @@ String describePluginFeatures(Set<String> features) {
     if (features.contains(PluginFeatures.match)) 'match',
     if (features.contains(PluginFeatures.ratings)) 'voti',
     if (features.contains(PluginFeatures.reports)) 'segnalazioni',
+    if (features.contains(PluginFeatures.invites)) 'inviti',
   ];
   return names.isEmpty ? 'nessuna' : names.join(', ');
 }

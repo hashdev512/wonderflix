@@ -512,6 +512,50 @@ final class RecoveryBlockedEntry extends AlertedEntry {
   final bool everyone;
 }
 
+/// Un nuovo account è stato creato tramite invito, agli admin.
+final class InviteUsedEntry extends AlertedEntry {
+  const InviteUsedEntry({
+    required super.id,
+    required super.seq,
+    required super.createdAt,
+    required super.read,
+    super.alertKey,
+    required this.userName,
+    this.inviteLabel,
+  });
+
+  final String userName;
+  final String? inviteLabel;
+}
+
+/// Un account temporaneo sta per scadere, agli admin.
+final class AccountExpiringEntry extends AlertedEntry {
+  const AccountExpiringEntry({
+    required super.id,
+    required super.seq,
+    required super.createdAt,
+    required super.read,
+    super.alertKey,
+    required this.userName,
+  });
+
+  final String userName;
+}
+
+/// Un account temporaneo è scaduto ed è stato disattivato, agli admin.
+final class AccountExpiredEntry extends AlertedEntry {
+  const AccountExpiredEntry({
+    required super.id,
+    required super.seq,
+    required super.createdAt,
+    required super.read,
+    super.alertKey,
+    required this.userName,
+  });
+
+  final String userName;
+}
+
 /// Jellyfin chiede un riavvio.
 final class RestartPendingEntry extends AlertedEntry {
   const RestartPendingEntry({
@@ -735,6 +779,31 @@ InboxEntry? inboxEntryFromJson(Map<String, dynamic> json) {
         alertKey: json['AlertKey'] as String?,
         userName: json['UserName'] as String?,
         everyone: json['Scope'] == 'Everyone',
+      ),
+    'InviteUsed' => InviteUsedEntry(
+        id: id,
+        seq: seq,
+        createdAt: createdAt,
+        read: read,
+        alertKey: json['AlertKey'] as String?,
+        userName: json['UserName'] as String? ?? '',
+        inviteLabel: _nonEmpty(json['Title']),
+      ),
+    'AccountExpiring' => AccountExpiringEntry(
+        id: id,
+        seq: seq,
+        createdAt: createdAt,
+        read: read,
+        alertKey: json['AlertKey'] as String?,
+        userName: json['UserName'] as String? ?? '',
+      ),
+    'AccountExpired' => AccountExpiredEntry(
+        id: id,
+        seq: seq,
+        createdAt: createdAt,
+        read: read,
+        alertKey: json['AlertKey'] as String?,
+        userName: json['UserName'] as String? ?? '',
       ),
     'RestartPending' => RestartPendingEntry(
         id: id,

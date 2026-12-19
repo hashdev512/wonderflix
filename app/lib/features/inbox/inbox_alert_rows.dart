@@ -15,5 +15,8 @@ IconData alertIconOf(AlertedEntry entry) => switch (entry) {
       DiskAlmostFullEntry() =>
         LucideIcons.hardDrive,
       RecoveryStartedEntry() || RecoveryBlockedEntry() => LucideIcons.shieldAlert,
+      InviteUsedEntry() => LucideIcons.userPlus,
+      AccountExpiringEntry() => LucideIcons.clock,
+      AccountExpiredEntry() => LucideIcons.userX,
       RestartPendingEntry() => LucideIcons.rotateCw,
     };

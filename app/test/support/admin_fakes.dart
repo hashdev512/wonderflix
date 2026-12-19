@@ -21,6 +21,7 @@ import 'admin_json.dart';
 import 'download_fakes.dart';
 import 'fake_session_controller.dart';
 import 'home_fakes.dart';
+import 'invite_fakes.dart';
 import 'social_fakes.dart';
 
 const testAdmin = JellyfinUser(id: 'u1', name: 'Mario', isAdministrator: true);
@@ -409,7 +410,11 @@ class FakePluginAdminApi implements PluginAdminApi {
               name: user.name,
               isAdmin: user.isAdmin,
               enabled: user.enabled,
-              lastReminderAt: user.lastReminderAt)
+              lastReminderAt: user.lastReminderAt,
+              expiresAt: user.expiresAt,
+              inviteLabel: user.inviteLabel,
+              warningSentAt: user.warningSentAt,
+              expiredDisabled: user.expiredDisabled)
         else
           user,
     ];
@@ -468,7 +473,11 @@ class FakePluginAdminApi implements PluginAdminApi {
               enabled: user.enabled,
               discordName: discordName ?? user.discordName,
               maskedEmail: maskedEmail ?? user.maskedEmail,
-              lastReminderAt: user.lastReminderAt)
+              lastReminderAt: user.lastReminderAt,
+              expiresAt: user.expiresAt,
+              inviteLabel: user.inviteLabel,
+              warningSentAt: user.warningSentAt,
+              expiredDisabled: user.expiredDisabled)
         else
           user,
     ];
@@ -525,6 +534,7 @@ List<Override> adminTestOverrides(
   FakePluginAdminApi? plugin,
   FakeHomeApi? home,
   FakeDownloadsApi? downloads,
+  FakeInviteApi? inviteApi,
   SocialFeatures features = const SocialFeatures(inbox: true),
   FakeSocialAvailability? availability,
 }) =>
@@ -533,6 +543,7 @@ List<Override> adminTestOverrides(
       pluginAdminApiProvider.overrideWithValue(plugin ?? FakePluginAdminApi()),
       homeApiProvider.overrideWithValue(home ?? FakeHomeApi()),
       downloadsApiProvider.overrideWithValue(downloads ?? FakeDownloadsApi()),
+      inviteApiProvider.overrideWithValue(inviteApi ?? FakeInviteApi()),
       sessionControllerProvider.overrideWith(() =>
           session ?? FakeSessionController(const SessionSignedIn(testAdmin))),
       adminForegroundProvider

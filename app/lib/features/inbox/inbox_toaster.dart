@@ -86,5 +86,8 @@ String inboxTypeOf(InboxEntry entry) => switch (entry) {
   DiskAlmostFullEntry() => 'DiskAlmostFull',
   RecoveryStartedEntry() => 'RecoveryStarted',
   RecoveryBlockedEntry() => 'RecoveryBlocked',
+  InviteUsedEntry() => 'InviteUsed',
+  AccountExpiringEntry() => 'AccountExpiring',
+  AccountExpiredEntry() => 'AccountExpired',
   RestartPendingEntry() => 'RestartPending',
 };

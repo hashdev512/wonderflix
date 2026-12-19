@@ -77,6 +77,9 @@ abstract final class PluginFeatures {
 
   /// La cronologia personale delle visioni.
   static const watchHistory = 'watchHistory';
+
+  /// Gli inviti e la scadenza degli account.
+  static const invites = 'invites';
 }
 
 /// Risposta di `GET /WonderFlixWatchParty/Info`, con le funzioni.

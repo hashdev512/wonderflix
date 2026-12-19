@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../app/providers.dart';
 import '../../core/jellyfin/server_events.dart';
+import '../../core/social/invite_api.dart';
 import '../../core/social/social_api.dart';
 import '../../core/social/social_models.dart';
 import '../auth/session_controller.dart';
@@ -14,6 +15,9 @@ final _log = Logger('social');
 
 final socialApiProvider =
     Provider<SocialApi>((ref) => SocialApi(ref.watch(jellyfinHttpProvider)));
+
+final inviteApiProvider =
+    Provider<InviteApi>((ref) => InviteApi(ref.watch(jellyfinHttpProvider)));
 
 /// Funzioni del plugin che l'app può usare (spec F §7.2).
 class SocialFeatures {
@@ -42,6 +46,7 @@ class SocialFeatures {
     this.reports = false,
     this.push = false,
     this.watchHistory = false,
+    this.invites = false,
     this.known = true,
   });
 
@@ -130,6 +135,9 @@ class SocialFeatures {
   /// La cronologia personale delle visioni: non dipende dai watch party.
   final bool watchHistory;
 
+  /// Gli inviti e la scadenza degli account: non dipendono dai watch party.
+  final bool invites;
+
   /// `false` finché `Info` non dà una risposta certa: le funzioni, oppure
   /// un 400/401/403/404. Un errore di rete non basta (vedi
   /// [SocialAvailability]).
@@ -162,6 +170,7 @@ class SocialFeatures {
       other.reports == reports &&
       other.push == push &&
       other.watchHistory == watchHistory &&
+      other.invites == invites &&
       other.known == known;
 
   @override
@@ -190,6 +199,7 @@ class SocialFeatures {
       reports,
       push,
       watchHistory,
+      invites,
       known]);
 
   @override
@@ -197,7 +207,7 @@ class SocialFeatures {
       'inbox: $inbox, requests: $requests, requestsGroups: $requestsGroups, collections: $collections, '
       'avatars: $avatars, account: $account, home: $home, '
       'upcomingSeries: $upcomingSeries, upcomingMovies: $upcomingMovies, calendar: $calendar, downloads: $downloads, downloadsSearchJobs: $downloadsSearchJobs, space: $space, '
-      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, matchMemberInvites: $matchMemberInvites, ratings: $ratings, reports: $reports, push: $push, watchHistory: $watchHistory, known: $known)';
+      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, matchMemberInvites: $matchMemberInvites, ratings: $ratings, reports: $reports, push: $push, watchHistory: $watchHistory, invites: $invites, known: $known)';
 }
 
 /// Chiede `Info` al plugin dopo il login e a ogni connessione del WebSocket,
@@ -319,6 +329,7 @@ class SocialAvailability extends Notifier<SocialFeatures> {
         reports: info.features.contains(PluginFeatures.reports),
         push: info.features.contains(PluginFeatures.push),
         watchHistory: info.features.contains(PluginFeatures.watchHistory),
+        invites: info.features.contains(PluginFeatures.invites),
       ));
     } on SocialException catch (error) {
       if (!_isCurrent(generation)) return;

@@ -409,6 +409,27 @@ void main() {
     expect(prefs.isEnabled('Invite'), isFalse);
   });
 
+  testWidgets('gruppo Admin include InviteUsed, AccountExpiring e AccountExpired',
+      (tester) async {
+    api.types = const [
+      NotificationTypePref(type: 'RecoveryBlocked', enabled: true),
+      NotificationTypePref(type: 'InviteUsed', enabled: true),
+      NotificationTypePref(type: 'AccountExpiring', enabled: false),
+      NotificationTypePref(type: 'AccountExpired', enabled: true),
+      NotificationTypePref(type: 'RestartPending', enabled: true),
+    ];
+    await pumpSection(tester);
+    await tester.tap(count('Admin'));
+    await tester.pump();
+
+    expect(find.text('Nuovo account da invito'), findsOneWidget);
+    expect(find.text('Account in scadenza'), findsOneWidget);
+    expect(find.text('Account scaduto'), findsOneWidget);
+    expect(tile(tester, 'InviteUsed'), isTrue);
+    expect(tile(tester, 'AccountExpiring'), isFalse);
+    expect(tile(tester, 'AccountExpired'), isTrue);
+  });
+
   for (final push in [true, false]) {
     testWidgets('Impostazioni con push=$push', (tester) async {
       SharedPreferences.setMockInitialValues({});

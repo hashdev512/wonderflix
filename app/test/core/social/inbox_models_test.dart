@@ -574,5 +574,37 @@ void main() {
     test('un tipo sconosciuto continua a saltarsi', () {
       expect(inboxEntryFromJson(alert('Boh')), isNull);
     });
+
+    test('voci degli inviti e della scadenza account', () {
+      final usedWithLabel = inboxEntryFromJson(alert('InviteUsed', {
+        'AlertKey': 'k-used',
+        'Title': 'VIP',
+        'UserName': 'alice',
+      }))! as InviteUsedEntry;
+      expect(usedWithLabel.alertKey, 'k-used');
+      expect(usedWithLabel.userName, 'alice');
+      expect(usedWithLabel.inviteLabel, 'VIP');
+
+      final usedNoLabel = inboxEntryFromJson(alert('InviteUsed', {
+        'Title': '',
+        'UserName': 'bob',
+      }))! as InviteUsedEntry;
+      expect(usedNoLabel.userName, 'bob');
+      expect(usedNoLabel.inviteLabel, isNull);
+
+      final expiring = inboxEntryFromJson(alert('AccountExpiring', {
+        'AlertKey': 'k-expiring',
+        'UserName': 'carla',
+      }))! as AccountExpiringEntry;
+      expect(expiring.alertKey, 'k-expiring');
+      expect(expiring.userName, 'carla');
+
+      final expired = inboxEntryFromJson(alert('AccountExpired', {
+        'AlertKey': 'k-expired',
+        'UserName': 'dave',
+      }))! as AccountExpiredEntry;
+      expect(expired.alertKey, 'k-expired');
+      expect(expired.userName, 'dave');
+    });
   });
 }

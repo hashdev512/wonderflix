@@ -178,4 +178,80 @@ void main() {
           '/settings'
         ));
   });
+
+  test('InviteUsed, AccountExpiring e AccountExpired in italiano e inglese',
+      () {
+    expect(
+      it3(InviteUsedEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Alice',
+        inviteLabel: 'VIP',
+      )),
+      ('Nuovo account da invito', 'Alice (VIP)', '/admin?tab=users'),
+    );
+    expect(
+      en3(InviteUsedEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Alice',
+      )),
+      ('New account from invite', 'Alice', '/admin?tab=users'),
+    );
+    expect(
+      en3(InviteUsedEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Alice',
+        inviteLabel: '',
+      )),
+      ('New account from invite', 'Alice', '/admin?tab=users'),
+    );
+    expect(
+      it3(AccountExpiringEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Bob',
+      )),
+      ('Account in scadenza', 'Bob', '/admin?tab=users'),
+    );
+    expect(
+      en3(AccountExpiringEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Bob',
+      )),
+      ('Account expiring soon', 'Bob', '/admin?tab=users'),
+    );
+    expect(
+      it3(AccountExpiredEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Carla',
+      )),
+      ('Account scaduto e disattivato', 'Carla', '/admin?tab=users'),
+    );
+    expect(
+      en3(AccountExpiredEntry(
+        id: 'a',
+        seq: 1,
+        createdAt: at,
+        read: false,
+        userName: 'Carla',
+      )),
+      ('Account expired and disabled', 'Carla', '/admin?tab=users'),
+    );
+  });
 }

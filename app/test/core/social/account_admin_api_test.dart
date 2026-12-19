@@ -51,8 +51,34 @@ void main() {
     expect(users[0].maskedEmail, 'g•••@example.com');
     expect(users[0].hasContacts, isTrue);
     expect(users[0].lastReminderAt, DateTime.utc(2026, 10, 1, 8));
+    expect(users[0].expiresAt, isNull);
+    expect(users[0].inviteLabel, isNull);
+    expect(users[0].warningSentAt, isNull);
+    expect(users[0].expiredDisabled, isFalse);
     expect(users[1].isAdmin, isTrue);
     expect(users[1].hasContacts, isFalse);
+  });
+
+  test('utenti: legge i campi di scadenza e invito se presenti', () async {
+    adapter.handler = (_) => const FakeResponse(200, [
+          {
+            'Id': 'a1',
+            'Name': 'ospite',
+            'IsAdmin': false,
+            'Enabled': false,
+            'ExpiresAt': '2026-12-31T20:00:00+02:00',
+            'InviteLabel': 'Weekend',
+            'WarningSentAt': '2026-12-30T20:00:00Z',
+            'ExpiredDisabled': true,
+          },
+        ]);
+
+    final user = (await api.accountUsers()).single;
+
+    expect(user.expiresAt, DateTime.utc(2026, 12, 31, 18));
+    expect(user.inviteLabel, 'Weekend');
+    expect(user.warningSentAt, DateTime.utc(2026, 12, 30, 20));
+    expect(user.expiredDisabled, isTrue);
   });
 
   test('utenti: senza Id, Name, IsAdmin o Enabled la risposta non vale',

@@ -98,6 +98,17 @@ NotificationText _build(InboxEntry entry, AppLocalizations l) {
             ? l.notifRecoveryBlockedEveryone
             : l.notifRecoveryBlockedUser(entry.userName ?? ''),
         '${admin}users'),
+    InviteUsedEntry() => text(
+        l.notifInviteUsedTitle,
+        entry.inviteLabel == null || entry.inviteLabel!.isEmpty
+            ? entry.userName
+            : l.notifInviteUsedBodyWithLabel(
+                entry.userName, entry.inviteLabel!),
+        '${admin}users'),
+    AccountExpiringEntry() =>
+      text(l.notifAccountExpiringTitle, entry.userName, '${admin}users'),
+    AccountExpiredEntry() =>
+      text(l.notifAccountExpiredTitle, entry.userName, '${admin}users'),
     RestartPendingEntry() =>
       text(l.notifRestartPendingTitle, l.notifRestartPendingBody, '/admin'),
   };

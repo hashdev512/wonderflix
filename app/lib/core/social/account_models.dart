@@ -1,3 +1,5 @@
+import '../jellyfin/json_fields.dart';
+
 /// I canali dei contatti per il recupero (spec L §7.6): il nome è quello
 /// delle rotte del plugin e delle voci della cassetta.
 enum AccountChannel {
@@ -29,6 +31,7 @@ class AccountContacts {
     this.emailAvailable = false,
     this.discordName,
     this.email,
+    this.accountExpiresAt,
   });
 
   factory AccountContacts.fromJson(Map<String, dynamic> json) {
@@ -40,6 +43,7 @@ class AccountContacts {
       emailAvailable: channels['Email'] == true,
       discordName: discord?['Name'] as String?,
       email: email?['Address'] as String?,
+      accountExpiresAt: jsonDate(json, 'AccountExpiresAt')?.toUtc(),
     );
   }
 
@@ -51,6 +55,9 @@ class AccountContacts {
 
   /// L'email collegata, intera; `null` se non c'è.
   final String? email;
+
+  /// Scadenza dell'account in UTC; `null` se non scade.
+  final DateTime? accountExpiresAt;
 
   /// Il canale è configurato sul server.
   bool isAvailable(AccountChannel channel) => switch (channel) {
