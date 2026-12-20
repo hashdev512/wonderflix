@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.36.0.0",
+        "changelog": "Notifiche push Android mobile via Firebase Cloud Messaging HTTP v1: nuovi endpoint POST/DELETE Notifications/FcmSubscriptions, flag fcmAvailable e funzione \"fcmPush\", campo FcmServiceAccountJson nella configurazione del plugin (solo admin), consegna parallela Web Push + FCM, rimozione automatica dei token UNREGISTERED e pulizia con gli utenti eliminati. Serve l'app Android mobile 0.48.0; le versioni precedenti e la TV continuano a funzionare come prima.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/davidesidoti/wonderflix/releases/download/watch-party-plugin-v1.36.0/wonderflix-watch-party_1.36.0.zip",
+        "checksum": "c3e9e31b11253ec6191e22aac90ab061",
+        "timestamp": "2026-12-20T16:33:27Z"
+      },
+      {
         "version": "1.35.0.0",
         "changelog": "Inviti e account temporanei: gli admin possono creare, modificare e revocare link di invito con scadenza del link, limite di utilizzi, durata temporanea dell'account e utente modello per i permessi (funzione \"invites\"). Gli utenti invitati creano l'account dalla pagina pubblica di WonderFlix (con email o Discord facoltativi). Il plugin gestisce automaticamente gli avvisi di scadenza all'utente e agli admin e disattiva gli account scaduti revocandone le sessioni; gli admin possono modificare la scadenza o riattivare manualmente ogni account. Serve l'app 0.47.0 per usarli dall'interfaccia; le versioni precedenti continuano a funzionare come prima.",
         "targetAbi": "10.11.0.0",
