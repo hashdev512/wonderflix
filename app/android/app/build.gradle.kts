@@ -126,6 +126,8 @@ dependencies {
     "mobileImplementation"("androidx.media3:media3-session:1.11.1")
     "mobileImplementation"(platform("com.google.firebase:firebase-bom:35.3.0"))
     "mobileImplementation"("com.google.firebase:firebase-messaging")
+    // Già presente a runtime tramite firebase-messaging; dichiarato qui per GoogleApiAvailability.
+    "mobileImplementation"("com.google.android.gms:play-services-base:18.9.0")
     "mobileImplementation"("androidx.core:core-ktx:1.15.0")
 }
 
