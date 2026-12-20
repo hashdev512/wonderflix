@@ -26,11 +26,29 @@ import '../../support/notifications_fakes.dart';
 import '../../support/social_fakes.dart';
 
 class _FakeToasts implements Toasts {
-  final shown = <({String title, String body, void Function() onClick})>[];
+  final shown = <({
+    String title,
+    String body,
+    void Function() onClick,
+    String? route,
+    String? tag,
+  })>[];
 
   @override
-  void show(String title, String body, void Function() onClick) =>
-      shown.add((title: title, body: body, onClick: onClick));
+  void show(
+    String title,
+    String body,
+    void Function() onClick, {
+    String? route,
+    String? tag,
+  }) =>
+      shown.add((
+        title: title,
+        body: body,
+        onClick: onClick,
+        route: route,
+        tag: tag,
+      ));
 }
 
 /// Ogni lettura della cassetta aspetta il suo cancello: le risposte possono
@@ -81,7 +99,10 @@ void main() {
     router = _FakeRouter();
   });
 
-  ProviderContainer container({List<NotificationTypePref> prefs = const []}) {
+  ProviderContainer container({
+    List<NotificationTypePref> prefs = const [],
+    HostPlatform platform = HostPlatform.windows,
+  }) {
     final c = ProviderContainer.test(
       overrides: [
         ...socialTestOverrides(
@@ -92,6 +113,7 @@ void main() {
         notificationsApiProvider.overrideWithValue(
           FakeNotificationsApi(types: prefs),
         ),
+        hostPlatformProvider.overrideWithValue(platform),
         toastsProvider.overrideWithValue(toasts),
         routerProvider.overrideWithValue(router),
         localeProvider.overrideWith(_FixedLocale.new),
@@ -323,24 +345,74 @@ void main() {
           ),
     );
     api.inboxSnapshot = inbox(const []);
-    container();
+    container(platform: HostPlatform.windows);
     await pumpEventQueue();
 
     api.inboxSnapshot = inbox([testAnnouncement(id: 'a1', seq: 1)]);
     events.add(inboxChangedReceived());
     await pumpEventQueue();
-    toasts.shown.single.onClick();
+    final announcementToast = toasts.shown.single;
+    expect(announcementToast.route, '/inbox');
+    expect(announcementToast.tag, 'a1');
+    announcementToast.onClick();
     await pumpEventQueue();
     expect(calls, containsAllInOrder(['show', 'focus']));
     expect(router.went, ['/inbox']);
+
+    api.inboxSnapshot = inbox([
+      testRequestAvailable(id: 'r1', seq: 2, itemId: 'm42'),
+      testAnnouncement(id: 'a1', seq: 1),
+    ]);
+    events.add(inboxChangedReceived());
+    await pumpEventQueue();
+    final requestToast = toasts.shown.last;
+    expect(requestToast.route, '/item/m42');
+    expect(requestToast.tag, 'r1');
+    requestToast.onClick();
+    await pumpEventQueue();
+    expect(router.went, ['/inbox', '/item/m42']);
+  });
+
+  test('android_click_goesToRouteWithoutWindowManager', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('window_manager'), (
+          call,
+        ) async {
+          calls.add(call.method);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('window_manager'),
+            null,
+          ),
+    );
+    api.inboxSnapshot = inbox(const []);
+    container(platform: HostPlatform.android);
+    await pumpEventQueue();
+
+    api.inboxSnapshot = inbox([
+      testMatchInviteEntry(id: 'mi1', seq: 1, roomId: 'room-7'),
+    ]);
+    events.add(inboxChangedReceived());
+    await pumpEventQueue();
+    final toast = toasts.shown.single;
+    expect(toast.route, '/match/room-7');
+    expect(toast.tag, 'mi1');
+    toast.onClick();
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+    expect(router.went, ['/match/room-7']);
   });
 
   test('web_noToasts', () {
     // Lo stub del sito non fa niente, nemmeno chiamare il tocco.
     var clicked = false;
-    web
-        .createToasts(platform: HostPlatform.web)
-        .show('t', 'b', () => clicked = true);
+    final noToasts = web.createToasts(platform: HostPlatform.web);
+    noToasts.show('t', 'b', () => clicked = true);
+    noToasts.show('t', 'b', () => clicked = true, route: '/inbox', tag: 'a1');
     expect(clicked, isFalse);
   });
 }

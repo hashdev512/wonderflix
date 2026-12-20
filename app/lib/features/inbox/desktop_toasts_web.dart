@@ -8,5 +8,11 @@ class _NoToasts implements Toasts {
   const _NoToasts();
 
   @override
-  void show(String title, String body, void Function() onClick) {}
+  void show(
+    String title,
+    String body,
+    void Function() onClick, {
+    String? route,
+    String? tag,
+  }) {}
 }

@@ -56,13 +56,16 @@ void _toast(Ref ref, Toasts toasts, InboxEntry entry) {
   final text = notificationTextOf(entry, lookupAppLocalizations(locale));
   toasts.show(text.title, text.body, () async {
     try {
-      await windowManager.show();
-      await windowManager.focus();
+      if (!ref.mounted) return;
+      if (ref.read(hostPlatformProvider).isDesktop) {
+        await windowManager.show();
+        await windowManager.focus();
+      }
       if (ref.mounted) ref.read(routerProvider).go(text.route);
     } on Object catch (error) {
       _log.info('notifica di sistema non aperta: ${error.runtimeType}');
     }
-  });
+  }, route: text.route, tag: entry.id);
 }
 
 /// Il tipo della voce come lo chiama il plugin (`Type`).
