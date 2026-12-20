@@ -75,6 +75,9 @@ abstract final class PluginFeatures {
   /// Le notifiche push e le preferenze per tipo (spec V §4.1).
   static const push = 'push';
 
+  /// Le notifiche push Android con Firebase Cloud Messaging.
+  static const fcmPush = 'fcmPush';
+
   /// La cronologia personale delle visioni.
   static const watchHistory = 'watchHistory';
 

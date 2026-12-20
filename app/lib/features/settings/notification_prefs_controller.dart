@@ -90,6 +90,7 @@ class NotificationPrefsController extends AsyncNotifier<NotificationsInfo> {
             else
               pref,
         ],
+        fcmAvailable: info.fcmAvailable,
       ),
     );
   }

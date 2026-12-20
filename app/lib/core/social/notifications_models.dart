@@ -20,10 +20,15 @@ class NotificationTypePref {
   }
 }
 
-/// Risposta di `GET Notifications`: la chiave pubblica VAPID e i tipi che
-/// l'utente può scegliere, nell'ordine della pagina delle preferenze.
+/// Risposta di `GET Notifications`: la chiave pubblica VAPID, i tipi che
+/// l'utente può scegliere, nell'ordine della pagina delle preferenze, e se
+/// Firebase Cloud Messaging è configurato sul server.
 class NotificationsInfo {
-  const NotificationsInfo({required this.vapidPublicKey, required this.types});
+  const NotificationsInfo({
+    required this.vapidPublicKey,
+    required this.types,
+    this.fcmAvailable = false,
+  });
 
   factory NotificationsInfo.fromJson(Map<String, dynamic> json) {
     final key = json['VapidPublicKey'];
@@ -35,9 +40,11 @@ class NotificationsInfo {
         for (final raw in types)
           NotificationTypePref.fromJson(raw as Map<String, dynamic>),
       ],
+      fcmAvailable: json['FcmAvailable'] == true,
     );
   }
 
   final String vapidPublicKey;
   final List<NotificationTypePref> types;
+  final bool fcmAvailable;
 }

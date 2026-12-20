@@ -45,6 +45,7 @@ class SocialFeatures {
     this.ratings = false,
     this.reports = false,
     this.push = false,
+    this.fcmPush = false,
     this.watchHistory = false,
     this.invites = false,
     this.known = true,
@@ -132,6 +133,9 @@ class SocialFeatures {
   /// Le notifiche push (spec V §4.1): non dipendono dai watch party.
   final bool push;
 
+  /// Le notifiche push Android (FCM): non dipendono dai watch party.
+  final bool fcmPush;
+
   /// La cronologia personale delle visioni: non dipende dai watch party.
   final bool watchHistory;
 
@@ -169,6 +173,7 @@ class SocialFeatures {
       other.ratings == ratings &&
       other.reports == reports &&
       other.push == push &&
+      other.fcmPush == fcmPush &&
       other.watchHistory == watchHistory &&
       other.invites == invites &&
       other.known == known;
@@ -198,6 +203,7 @@ class SocialFeatures {
       ratings,
       reports,
       push,
+      fcmPush,
       watchHistory,
       invites,
       known]);
@@ -207,7 +213,7 @@ class SocialFeatures {
       'inbox: $inbox, requests: $requests, requestsGroups: $requestsGroups, collections: $collections, '
       'avatars: $avatars, account: $account, home: $home, '
       'upcomingSeries: $upcomingSeries, upcomingMovies: $upcomingMovies, calendar: $calendar, downloads: $downloads, downloadsSearchJobs: $downloadsSearchJobs, space: $space, '
-      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, matchMemberInvites: $matchMemberInvites, ratings: $ratings, reports: $reports, push: $push, watchHistory: $watchHistory, invites: $invites, known: $known)';
+      'accountAdminLink: $accountAdminLink, recommendations: $recommendations, friendsActivity: $friendsActivity, match: $match, matchMemberInvites: $matchMemberInvites, ratings: $ratings, reports: $reports, push: $push, fcmPush: $fcmPush, watchHistory: $watchHistory, invites: $invites, known: $known)';
 }
 
 /// Chiede `Info` al plugin dopo il login e a ogni connessione del WebSocket,
@@ -328,6 +334,7 @@ class SocialAvailability extends Notifier<SocialFeatures> {
         // Come inbox: non dipende dall'accesso ai watch party (piano 24b).
         reports: info.features.contains(PluginFeatures.reports),
         push: info.features.contains(PluginFeatures.push),
+        fcmPush: info.features.contains(PluginFeatures.fcmPush),
         watchHistory: info.features.contains(PluginFeatures.watchHistory),
         invites: info.features.contains(PluginFeatures.invites),
       ));

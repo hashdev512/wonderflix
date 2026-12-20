@@ -80,4 +80,40 @@ void main() {
     await expectLater(
         api.setEnabled('Boh', true), throwsA(isA<ApiException>()));
   });
+
+  test('get legge FcmAvailable true e usa false quando omesso', () async {
+    final omitted = await api.get();
+    expect(omitted.fcmAvailable, isFalse);
+
+    adapter.handler = (_) => const FakeResponse(200, {
+          'VapidPublicKey': 'BKey',
+          'Types': [],
+          'FcmAvailable': true,
+        });
+    final available = await api.get();
+    expect(available.fcmAvailable, isTrue);
+
+    adapter.handler = (_) => const FakeResponse(200, {
+          'VapidPublicKey': 'BKey',
+          'Types': [],
+          'FcmAvailable': 'true',
+        });
+    final invalid = await api.get();
+    expect(invalid.fcmAvailable, isFalse);
+  });
+
+  test('subscribeFcm manda Token e Language su FcmSubscriptions', () async {
+    await api.subscribeFcm(token: 'fcm-tok', language: 'it');
+    final request = adapter.requests.single;
+    expect((request.method, request.path), ('POST', '$base/FcmSubscriptions'));
+    expect(request.data, {'Token': 'fcm-tok', 'Language': 'it'});
+  });
+
+  test('unsubscribeFcm fa DELETE con Token nel corpo', () async {
+    await api.unsubscribeFcm('fcm-tok');
+    final request = adapter.requests.single;
+    expect(
+        (request.method, request.path), ('DELETE', '$base/FcmSubscriptions'));
+    expect(request.data, {'Token': 'fcm-tok'});
+  });
 }

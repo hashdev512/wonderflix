@@ -1,13 +1,25 @@
+import '../platform/host_platform.dart';
+import '../platform/platform_info.dart';
+import 'android_push.dart';
 import 'web_push.dart';
 
-/// Su Windows niente push del browser.
-WebPush createWebPush() => const _NoWebPush();
+/// Su Android mobile usa FCM nativo; su desktop e Android TV niente push.
+WebPush createWebPush({HostPlatform? platform}) =>
+    (platform ?? currentHostPlatform()) == HostPlatform.android
+        ? AndroidFcmPush()
+        : const _NoWebPush();
 
 class _NoWebPush implements WebPush {
   const _NoWebPush();
 
   @override
   String get scope => '/';
+
+  @override
+  bool get isFcm => false;
+
+  @override
+  Stream<String> get tokenRefreshes => const Stream.empty();
 
   @override
   Future<PushAvailability> availability() async => PushAvailability.unsupported;
@@ -17,4 +29,7 @@ class _NoWebPush implements WebPush {
 
   @override
   Future<void> unsubscribeBrowser() async {}
+
+  @override
+  Future<String?> consumePendingToken() async => null;
 }

@@ -8,11 +8,17 @@ import 'package:wonderflix/core/social/notifications_models.dart';
 /// `NotificationsApi` senza rete: registra le chiamate e risponde con
 /// [types]. [failure] fa lanciare tutte le chiamate.
 class FakeNotificationsApi implements NotificationsApi {
-  FakeNotificationsApi({List<NotificationTypePref>? types})
-      : types = types ?? const [];
+  FakeNotificationsApi({
+    List<NotificationTypePref>? types,
+    this.fcmAvailable = false,
+  }) : types = types ?? const [];
 
   List<NotificationTypePref> types;
+  bool fcmAvailable;
   ApiException? failure;
+
+  /// Se c'è, falliscono solo [unsubscribe] e [unsubscribeFcm].
+  ApiException? unsubscribeFailure;
 
   /// I tipi per cui [setEnabled] fallisce (gli altri riescono).
   final failingTypes = <String>{};
@@ -28,7 +34,11 @@ class FakeNotificationsApi implements NotificationsApi {
     calls.add('get');
     if (getGate case final gate?) await gate.future;
     if (failure case final error?) throw error;
-    return NotificationsInfo(vapidPublicKey: 'BKey', types: types);
+    return NotificationsInfo(
+      vapidPublicKey: 'BKey',
+      types: types,
+      fcmAvailable: fcmAvailable,
+    );
   }
 
   @override
@@ -53,22 +63,58 @@ class FakeNotificationsApi implements NotificationsApi {
   @override
   Future<void> unsubscribe(String endpoint) async {
     calls.add('unsubscribe $endpoint');
+    if ((unsubscribeFailure ?? failure) case final error?) throw error;
+  }
+
+  @override
+  Future<void> subscribeFcm({
+    required String token,
+    required String language,
+  }) async {
+    calls.add('subscribeFcm $token $language');
     if (failure case final error?) throw error;
+  }
+
+  @override
+  Future<void> unsubscribeFcm(String token) async {
+    calls.add('unsubscribeFcm $token');
+    if ((unsubscribeFailure ?? failure) case final error?) throw error;
   }
 }
 
 /// `WebPush` senza browser: risponde con [state] e [keys] (`null`: permesso
 /// negato).
 class FakeWebPush implements WebPush {
-  FakeWebPush({this.state = PushAvailability.ready, this.keys = testPushKeys});
+  FakeWebPush({
+    this.state = PushAvailability.ready,
+    this.keys = testPushKeys,
+    this.isFcm = false,
+    this.pendingToken,
+  });
 
   PushAvailability state;
   PushKeys? keys;
+  @override
+  bool isFcm;
+  String? pendingToken;
+  final tokenController = StreamController<String>.broadcast();
+  int consumePendingCalls = 0;
 
   @override
-  String get scope => '/wonderflix/';
+  String get scope => isFcm ? 'android-fcm' : '/wonderflix/';
   final subscribeKeys = <String>[];
   int unsubscribeCalls = 0;
+
+  @override
+  Stream<String> get tokenRefreshes => tokenController.stream;
+
+  @override
+  Future<String?> consumePendingToken() async {
+    consumePendingCalls++;
+    final token = pendingToken;
+    pendingToken = null;
+    return token;
+  }
 
   @override
   Future<PushAvailability> availability() async => state;

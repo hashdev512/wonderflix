@@ -48,4 +48,13 @@ abstract interface class WebPush {
 
   /// Toglie l'iscrizione del browser.
   Future<void> unsubscribeBrowser();
+
+  /// Vero per il trasporto nativo FCM su Android; falso per Web Push.
+  bool get isFcm;
+
+  /// Token FCM ruotati mentre l'app è in esecuzione.
+  Stream<String> get tokenRefreshes;
+
+  /// Restituisce e rimuove un eventuale token FCM ruotato a app chiusa.
+  Future<String?> consumePendingToken();
 }

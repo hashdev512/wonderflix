@@ -45,4 +45,22 @@ class NotificationsApi {
     await _http.delete('$_base/Subscriptions',
         body: {'Endpoint': endpoint}, quietStatuses: _quiet);
   }
+
+  /// Registra il token FCM del dispositivo Android.
+  Future<void> subscribeFcm({
+    required String token,
+    required String language,
+  }) async {
+    await _http.post('$_base/FcmSubscriptions',
+        body: {
+          'Token': token,
+          'Language': language,
+        },
+        quietStatuses: _quiet);
+  }
+
+  Future<void> unsubscribeFcm(String token) async {
+    await _http.delete('$_base/FcmSubscriptions',
+        body: {'Token': token}, quietStatuses: _quiet);
+  }
 }
