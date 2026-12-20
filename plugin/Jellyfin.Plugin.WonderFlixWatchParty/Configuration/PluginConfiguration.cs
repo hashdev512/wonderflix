@@ -158,6 +158,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Chiave privata VAPID (base64url). Il file lo leggono solo gli admin.</summary>
     public string VapidPrivateKey { get; set; } = string.Empty;
 
+    /// <summary>JSON del service account Firebase Cloud Messaging per le notifiche push Android. Il file lo leggono solo gli admin.</summary>
+    public string FcmServiceAccountJson { get; set; } = string.Empty;
+
     /// <summary>Indirizzo pubblico dell'app usato per comporre i link d'invito (es. https://wonderflix.example/wonderflix).</summary>
     public string InvitePublicUrl { get; set; } = string.Empty;
 
