@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'host_platform.dart';
 
 /// Nome del PC.
@@ -17,14 +19,19 @@ String systemDescription() => Platform.isLinux
         kernel: _linuxKernel())
     : Platform.operatingSystemVersion;
 
-/// Android TV / Fire TV: lì non ci sono finestra, libmpv né SMTC.
-bool get isAndroidTv => Platform.isAndroid;
+/// Android (mobile o TV): lì non ci sono finestra, libmpv né SMTC.
+bool get isAndroid => Platform.isAndroid;
+
+/// Android TV / Fire TV: flavor `tv` su Android.
+bool get isAndroidTv => Platform.isAndroid && appFlavor == 'tv';
 
 HostPlatform currentHostPlatform() => isAndroidTv
     ? HostPlatform.androidTv
-    : Platform.isLinux
-        ? HostPlatform.linux
-        : HostPlatform.windows;
+    : isAndroid
+        ? HostPlatform.android
+        : Platform.isLinux
+            ? HostPlatform.linux
+            : HostPlatform.windows;
 
 String _readOrEmpty(String path) {
   try {

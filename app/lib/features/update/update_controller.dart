@@ -79,7 +79,8 @@ final updateTargetProvider = Provider<UpdateTarget>((ref) {
   if (ref.watch(androidTvProvider)) return UpdateTarget.tv;
   return switch (ref.watch(hostPlatformProvider)) {
     HostPlatform.linux => UpdateTarget.linux,
-    HostPlatform.androidTv => UpdateTarget.tv,
+    // Temporaneo finché T11 non aggiunge UpdateTarget.android.
+    HostPlatform.android || HostPlatform.androidTv => UpdateTarget.tv,
     HostPlatform.windows || HostPlatform.web => UpdateTarget.windows,
   };
 });

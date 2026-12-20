@@ -205,4 +205,15 @@ void main() {
     expect(audioOf(caps(audio: ['audio/ac3'])), 'aac,ac3');
     expect(audioOf(caps(audio: [])), 'aac');
   });
+
+  test('nome del profilo: Android e Android TV', () {
+    expect(
+      buildAndroidTvDeviceProfile(caps(), tv: false)['Name'],
+      'WonderFlix (Android)',
+    );
+    expect(
+      buildAndroidTvDeviceProfile(caps(), tv: true)['Name'],
+      'WonderFlix (Android TV)',
+    );
+  });
 }

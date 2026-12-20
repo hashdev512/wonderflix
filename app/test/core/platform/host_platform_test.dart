@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonderflix/core/platform/host_platform.dart';
+import 'package:wonderflix/core/system/accessibility_animation_preference.dart';
+import 'package:wonderflix/core/system/default_animation_preference.dart';
+import 'package:wonderflix/core/system/windows_animation_pref.dart';
 
 void main() {
   const osRelease = 'NAME="CachyOS Linux"\n'
@@ -70,5 +73,47 @@ void main() {
           kernel: '7.3.8',
         ),
         'CachyOS · KDE · 7.3.8');
+  });
+
+  test('HostPlatform: isAndroid e isDesktop', () {
+    expect(
+      HostPlatform.values,
+      unorderedEquals([
+        HostPlatform.windows,
+        HostPlatform.linux,
+        HostPlatform.android,
+        HostPlatform.androidTv,
+        HostPlatform.web,
+      ]),
+    );
+    expect(HostPlatform.windows.isAndroid, isFalse);
+    expect(HostPlatform.windows.isDesktop, isTrue);
+    expect(HostPlatform.linux.isAndroid, isFalse);
+    expect(HostPlatform.linux.isDesktop, isTrue);
+    expect(HostPlatform.android.isAndroid, isTrue);
+    expect(HostPlatform.android.isDesktop, isFalse);
+    expect(HostPlatform.androidTv.isAndroid, isTrue);
+    expect(HostPlatform.androidTv.isDesktop, isFalse);
+    expect(HostPlatform.web.isAndroid, isFalse);
+    expect(HostPlatform.web.isDesktop, isFalse);
+  });
+
+  test('createAnimationPreference: sceglie la preferenza per piattaforma', () {
+    expect(
+      createAnimationPreference(platform: HostPlatform.windows),
+      isA<WindowsAnimationPreference>(),
+    );
+    expect(
+      createAnimationPreference(platform: HostPlatform.linux),
+      isA<AccessibilityAnimationPreference>(),
+    );
+    expect(
+      createAnimationPreference(platform: HostPlatform.android),
+      isA<AccessibilityAnimationPreference>(),
+    );
+    expect(
+      createAnimationPreference(platform: HostPlatform.androidTv),
+      isA<AccessibilityAnimationPreference>(),
+    );
   });
 }

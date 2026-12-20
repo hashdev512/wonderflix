@@ -14,6 +14,7 @@ import '../../core/jellyfin/media_url.dart';
 import '../../core/jellyfin/playback_api.dart';
 import '../../core/media_session/media_session.dart';
 import '../../core/media_session/mirrored_media_session.dart';
+import '../../core/platform/tv_provider.dart';
 import '../../core/video/default_video_engine.dart';
 import '../../core/video/video_engine.dart';
 import '../../ui/wf_image.dart';
@@ -27,8 +28,10 @@ final playbackApiProvider = Provider<PlaybackApi>((ref) {
   final http = ref.watch(jellyfinHttpProvider);
   final tvCaps = ref.watch(decoderCapsProvider);
   if (tvCaps != null) {
+    final tv = ref.watch(androidTvProvider);
     return PlaybackApi(http,
-        profile: (b) => buildAndroidTvDeviceProfile(tvCaps, maxBitrate: b));
+        profile: (b) =>
+            buildAndroidTvDeviceProfile(tvCaps, maxBitrate: b, tv: tv));
   }
   if (!kIsWeb) return PlaybackApi(http);
   final caps = probeBrowser();

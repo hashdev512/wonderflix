@@ -4,9 +4,9 @@ import 'accessibility_animation_preference.dart';
 import 'animation_preference.dart';
 import 'windows_animation_pref.dart';
 
-/// Su Linux il motore passa la preferenza del desktop a `disableAnimations`;
-/// su Windows no, e si legge con `SystemParametersInfoW`.
+/// Su Windows si legge la preferenza con `SystemParametersInfoW`; su Linux,
+/// Android e Android TV il motore la passa tramite `disableAnimations`.
 AnimationPreference createAnimationPreference({HostPlatform? platform}) =>
-    (platform ?? currentHostPlatform()) == HostPlatform.linux
-        ? AccessibilityAnimationPreference()
-        : WindowsAnimationPreference();
+    (platform ?? currentHostPlatform()) == HostPlatform.windows
+        ? WindowsAnimationPreference()
+        : AccessibilityAnimationPreference();

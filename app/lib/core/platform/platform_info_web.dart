@@ -14,6 +14,8 @@ Map<String, String> environment() => const {};
 
 String systemDescription() => _userAgent;
 
+bool get isAndroid => false;
+
 bool get isAndroidTv => false;
 
 HostPlatform currentHostPlatform() => HostPlatform.web;

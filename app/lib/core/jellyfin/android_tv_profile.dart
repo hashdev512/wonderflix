@@ -97,6 +97,7 @@ const _audioCodecs = {
 Map<String, dynamic> buildAndroidTvDeviceProfile(
   DecoderCaps caps, {
   int maxBitrate = originalQualityBitrate,
+  bool tv = true,
 }) {
   final video = [
     for (final v in caps.video)
@@ -113,7 +114,7 @@ Map<String, dynamic> buildAndroidTvDeviceProfile(
     'IsRequired': false,
   };
   return {
-    'Name': 'WonderFlix (Android TV)',
+    'Name': tv ? 'WonderFlix (Android TV)' : 'WonderFlix (Android)',
     'MaxStreamingBitrate': maxBitrate,
     'MaxStaticBitrate': maxBitrate,
     'DirectPlayProfiles': [

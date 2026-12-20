@@ -49,9 +49,9 @@ String tvDeviceNameFrom(String? settingsName, String model) {
 /// Restituisce `true` se il pannello media di sistema è pronto (SMTC su
 /// Windows, MPRIS su Linux).
 Future<bool> initPlatform(SharedPreferences prefs) async {
-  // Android TV: niente libmpv, finestra, notifiche né SMTC (il player usa
-  // Media3); si leggono i decoder per il profilo del dispositivo.
-  if (isAndroidTv) {
+  // Android (mobile e TV): niente libmpv, finestra, notifiche desktop né SMTC
+  // (il player usa Media3); si leggono i decoder per il profilo del dispositivo.
+  if (isAndroid) {
     try {
       final map = await const MethodChannel(
         'wonderflix/player',
@@ -158,7 +158,7 @@ List<Override> platformOverrides({required bool mediaSessionReady}) => [
       ref.onDispose(() => unawaited(session.dispose()));
       return session;
     }),
-  if (!isAndroidTv) discordSessionProvider.overrideWith(createDiscordPresence),
+  if (!isAndroid) discordSessionProvider.overrideWith(createDiscordPresence),
 ];
 
 RotatingFileSink? createLogSink() => RotatingFileSink(logsDirectory());
@@ -167,17 +167,17 @@ RotatingFileSink? createLogSink() => RotatingFileSink(logsDirectory());
 /// Android TV anche in logcat (`adb logcat | grep flutter`): nel file, nella
 /// cache dell'app, non si arriva senza root.
 final void Function(Level, String)? logToConsole =
-    isAndroidTv ? (level, text) => debugPrint(text) : null;
+    isAndroid ? (level, text) => debugPrint(text) : null;
 
 /// Nessun errore di avvio deve lasciare una finestra nascosta in giro.
 Future<void> showWindowAfterStartupError() async {
-  if (!isAndroidTv) await windowManager.show();
+  if (!isAndroid) await windowManager.show();
 }
 
 /// Chiama [onFocus] quando la finestra torna in primo piano; restituisce la
 /// funzione che smette di ascoltare.
 VoidCallback watchWindowFocus(VoidCallback onFocus) {
-  if (isAndroidTv) return () {};
+  if (isAndroid) return () {};
   final listener = _FocusListener(onFocus);
   windowManager.addListener(listener);
   return () => windowManager.removeListener(listener);

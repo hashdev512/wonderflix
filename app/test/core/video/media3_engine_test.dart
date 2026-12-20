@@ -445,4 +445,19 @@ void main() {
       isA<Media3Engine>(),
     );
   });
+
+  test('su Android si sceglie Media3Engine', () {
+    expect(
+      createVideoEngine(hardwareDecoding: true, android: true),
+      isA<Media3Engine>(),
+    );
+    expect(
+      createVideoEngine(
+        hardwareDecoding: true,
+        android: true,
+        androidTv: false,
+      ),
+      isA<Media3Engine>(),
+    );
+  });
 }

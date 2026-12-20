@@ -4,7 +4,19 @@ import 'platform_info.dart';
 
 /// Il sistema su cui gira l'app. La logica sceglie da qui, non da
 /// `Platform.isLinux`: così i test girano uguali su Windows (CI) e Linux.
-enum HostPlatform { windows, linux, androidTv, web }
+enum HostPlatform {
+  windows,
+  linux,
+  android,
+  androidTv,
+  web;
+
+  bool get isAndroid =>
+      this == HostPlatform.android || this == HostPlatform.androidTv;
+
+  bool get isDesktop =>
+      this == HostPlatform.windows || this == HostPlatform.linux;
+}
 
 /// Il sistema di questa app. Nei widget test `pumpApp` lo fissa a Windows.
 final hostPlatformProvider =

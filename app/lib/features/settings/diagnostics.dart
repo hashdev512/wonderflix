@@ -70,7 +70,8 @@ String describePluginFeatures(Set<String> features) {
 String systemLabelFor(HostPlatform platform) => switch (platform) {
       HostPlatform.windows => 'Windows',
       HostPlatform.linux => 'Linux',
-      HostPlatform.androidTv => 'Android',
+      HostPlatform.android => 'Android',
+      HostPlatform.androidTv => 'Android TV',
       HostPlatform.web => 'Browser',
     };
 

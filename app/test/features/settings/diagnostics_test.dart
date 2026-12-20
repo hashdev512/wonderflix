@@ -66,7 +66,8 @@ void main() {
     expect(systemLabelFor(HostPlatform.windows), 'Windows');
     expect(systemLabelFor(HostPlatform.linux), 'Linux');
     expect(systemLabelFor(HostPlatform.web), 'Browser');
-    expect(systemLabelFor(HostPlatform.androidTv), 'Android');
+    expect(systemLabelFor(HostPlatform.android), 'Android');
+    expect(systemLabelFor(HostPlatform.androidTv), 'Android TV');
   });
 
   test('buildDiagnostics: server irraggiungibile, nessun errore', () {
