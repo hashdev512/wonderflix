@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/error_text.dart';
 import '../../app/theme.dart';
 import '../../core/jellyfin/user_config_api.dart';
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../ui/form_factor.dart';
 import '../admin/admin_kit.dart';
@@ -54,9 +54,9 @@ class LanguageSettingsSection extends ConsumerWidget {
     // misura leggibile: un menu.
     final size = SettingsRow(
       label: l.settingsSubtitleSize,
-      hint: kIsWeb
-          ? l.settingsSubtitleSizeHintWeb
-          : l.settingsSubtitleSizeHint,
+      hint: ref.watch(hostPlatformProvider).isDesktop
+          ? l.settingsSubtitleSizeHint
+          : l.settingsSubtitleSizeHintWeb,
       wideTrailing: true,
       trailing: FormFactor.of(context).compact
           ? SettingsDropdown<double>(

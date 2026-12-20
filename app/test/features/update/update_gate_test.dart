@@ -6,10 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wonderflix/app/motion.dart';
+import 'package:wonderflix/app/shell_bottom_bar.dart';
 import 'package:wonderflix/app/theme.dart';
 import 'package:wonderflix/core/platform/host_platform.dart';
+import 'package:wonderflix/core/platform/tv_provider.dart';
 import 'package:wonderflix/features/player/player_active.dart';
+import 'package:wonderflix/features/update/mandatory_update_screen.dart';
+import 'package:wonderflix/features/update/update_banner.dart';
 import 'package:wonderflix/features/update/update_controller.dart';
 import 'package:wonderflix/features/update/update_gate.dart';
 import 'package:wonderflix/l10n/gen/app_localizations.dart';
@@ -516,6 +521,178 @@ void main() {
       await pumpGate(tester,
           UpdateState(release: mandatory, mandatory: true, installer: installer));
       expect(find.textContaining('Downloader'), findsNothing);
+    });
+  });
+
+  group('Android mobile', () {
+    final mandatory = testRelease(minVersion: '0.2.0');
+
+    Future<void> pumpAndroidGate(
+      WidgetTester tester,
+      UpdateState state, {
+      Size surfaceSize = const Size(1440, 900),
+      bool touch = false,
+      EdgeInsets padding = EdgeInsets.zero,
+      EdgeInsets viewInsets = EdgeInsets.zero,
+    }) async {
+      controller = FakeUpdateController(state);
+      await pumpApp(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(padding: padding, viewInsets: viewInsets),
+            child: const UpdateGate(child: Text('app')),
+          ),
+        ),
+        surfaceSize: surfaceSize,
+        touch: touch,
+        overrides: [
+          updateControllerProvider.overrideWith(() => controller),
+          hostPlatformProvider.overrideWithValue(HostPlatform.android),
+          androidTvProvider.overrideWithValue(false),
+        ],
+      );
+    }
+
+    testWidgets('barra facoltativa pronta: "Aggiorna ora" con icona download',
+        (tester) async {
+      await pumpAndroidGate(
+          tester, UpdateState(release: testRelease(), installer: installer));
+
+      final button = find.ancestor(
+          of: find.text('Aggiorna ora'),
+          matching: find.byWidgetPredicate((w) => w is FilledButton));
+      expect(button, findsOneWidget);
+      expect(
+          find.descendant(
+              of: button, matching: find.byIcon(LucideIcons.download)),
+          findsOneWidget);
+      expect(find.text('Riavvia ora'), findsNothing);
+      expect(find.byIcon(LucideIcons.rotateCw), findsNothing);
+
+      await tester.tap(button);
+      await tester.pump();
+      expect(controller.installs, 1);
+    });
+
+    testWidgets('barra facoltativa con permesso mancante: mostra l\'avviso',
+        (tester) async {
+      await pumpAndroidGate(
+          tester,
+          UpdateState(
+              release: testRelease(),
+              installer: installer,
+              installPermissionNeeded: true));
+
+      expect(find.textContaining('Installa app sconosciute'), findsOneWidget);
+    });
+
+    testWidgets('schermo compatto senza tastiera: barra sopra bottom bar',
+        (tester) async {
+      await pumpAndroidGate(
+        tester,
+        UpdateState(release: testRelease(), installer: installer),
+        surfaceSize: const Size(390, 844),
+        touch: true,
+        padding: const EdgeInsets.only(bottom: 20),
+        viewInsets: EdgeInsets.zero,
+      );
+
+      final positioned = tester.widget<Positioned>(find
+          .ancestor(
+              of: find.byType(UpdateBanner), matching: find.byType(Positioned))
+          .first);
+      expect(positioned.bottom, shellBottomBarHeight + 20 + 12);
+    });
+
+    testWidgets('schermo compatto con tastiera: barra sopra la tastiera',
+        (tester) async {
+      await pumpAndroidGate(
+        tester,
+        UpdateState(release: testRelease(), installer: installer),
+        surfaceSize: const Size(390, 844),
+        touch: true,
+        padding: const EdgeInsets.only(bottom: 20),
+        viewInsets: const EdgeInsets.only(bottom: 300),
+      );
+
+      final positioned = tester.widget<Positioned>(find
+          .ancestor(
+              of: find.byType(UpdateBanner), matching: find.byType(Positioned))
+          .first);
+      expect(positioned.bottom, 20 + 24);
+    });
+
+    testWidgets('schermata obbligatoria: SafeArea e avviso APK senza Downloader',
+        (tester) async {
+      await pumpAndroidGate(
+          tester,
+          UpdateState(
+              release: mandatory, mandatory: true, installer: installer));
+
+      final scroll = find.descendant(
+          of: find.byType(MandatoryUpdateScreen),
+          matching: find.byType(SingleChildScrollView));
+      expect(
+          find.ancestor(of: scroll.first, matching: find.byType(SafeArea)),
+          findsOneWidget);
+      expect(
+          find.text(
+              'Se l\'aggiornamento non va, disinstalla WonderFlix e scarica l\'ultimo APK.'),
+          findsOneWidget);
+      expect(find.textContaining('Downloader'), findsNothing);
+    });
+
+    testWidgets('obbligatorio fallito: "Riprova" e "Apri la pagina della release"',
+        (tester) async {
+      await pumpAndroidGate(tester,
+          UpdateState(release: mandatory, mandatory: true, failed: true));
+
+      expect(find.text('Riprova'), findsOneWidget);
+      await tester.tap(find.text('Apri la pagina della release'));
+      await tester.pump();
+      expect(controller.pageOpens, 1);
+    });
+
+    testWidgets('Indietro sulla schermata obbligatoria esce senza muovere l\'app',
+        (tester) async {
+      controller = FakeUpdateController(
+          UpdateState(release: mandatory, mandatory: true, installer: installer));
+      var exits = 0;
+      final router = GoRouter(initialLocation: '/a', routes: [
+        GoRoute(path: '/a', builder: (c, s) => const Text('a')),
+        GoRoute(path: '/b', builder: (c, s) => const Text('b')),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          updateControllerProvider.overrideWith(() => controller),
+          hostPlatformProvider.overrideWithValue(HostPlatform.android),
+          androidTvProvider.overrideWithValue(false),
+        ],
+        child: MaterialApp.router(
+          theme: buildWonderflixTheme(),
+          locale: const Locale('it'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+          builder: (context, child) => FormFactorScope(
+              tv: false,
+              touchOverride: true,
+              child: UpdateGate(onExit: () => exits++, child: child!)),
+        ),
+      ));
+      await tester.pump();
+      unawaited(router.push('/b'));
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+          router.routerDelegate.currentConfiguration.last.matchedLocation,
+          '/b');
+      expect(exits, 1);
     });
   });
 }

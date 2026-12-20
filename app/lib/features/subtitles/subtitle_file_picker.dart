@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Estensioni dei file di sottotitoli che il plugin accetta.
@@ -32,7 +31,14 @@ final subtitleFilePickerProvider = Provider<SubtitleFilePicker>(
   (ref) => (label) async {
     final file = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(label: label, extensions: subtitleFileExtensions),
+        XTypeGroup(
+          label: label,
+          extensions: subtitleFileExtensions,
+          // Android SAF ignora le estensioni e non ha un MIME stabile per .ass/.ssa/.srt.
+          mimeTypes: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? const ['*/*']
+              : null,
+        ),
       ],
     );
     if (file == null) return null;

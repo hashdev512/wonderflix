@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/motion.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../ui/form_factor.dart';
 import '../../ui/smooth_scroll.dart';
@@ -223,6 +223,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final version = ref.watch(clientInfoProvider).version;
     final push = ref.watch(socialAvailabilityProvider.select((f) => f.push));
     final compact = FormFactor.of(context).compact;
+    final desktop = ref.watch(hostPlatformProvider).isDesktop;
     // Le voci della colonna: le stesse sezioni che la pagina mostra.
     _visible = [
       'account',
@@ -231,7 +232,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'playback',
       'subtitles',
       'app',
-      if (!kIsWeb) 'discord',
+      if (desktop) 'discord',
       'support',
     ];
     final current = _visible.contains(_current) || _visible.isEmpty
@@ -339,8 +340,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 SettingsScope.device,
                 const AppearanceSettingsSection(),
               ),
-              // Nel browser la Rich Presence è spenta (spec 1b §4.6).
-              if (!kIsWeb)
+              // Solo su desktop: su web e Android la Rich Presence è spenta.
+              if (desktop)
                 section(
                   7,
                   'discord',

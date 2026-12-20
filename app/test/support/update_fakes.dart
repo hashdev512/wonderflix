@@ -23,9 +23,13 @@ ReleaseInfo testRelease({
     );
 
 /// Il JSON di `releases/latest` per [version]; con [apk] anche l'APK della
-/// TV, con [appImage] anche l'AppImage per Linux.
+/// TV, con [androidApk] anche l'APK per Android, con [appImage] anche
+/// l'AppImage per Linux.
 Map<String, dynamic> latestJson(String version,
-        {String body = 'Note', bool apk = false, bool appImage = false}) =>
+        {String body = 'Note',
+        bool apk = false,
+        bool androidApk = false,
+        bool appImage = false}) =>
     {
       'tag_name': 'v$version',
       'html_url': 'https://github.com/owner/repo/releases/tag/v$version',
@@ -50,6 +54,18 @@ Map<String, dynamic> latestJson(String version,
           {
             'name': 'WonderFlix-TV-$version.apk.sha256',
             'browser_download_url': 'https://x/WonderFlix-TV-$version.apk.sha256',
+          },
+        ],
+        if (androidApk) ...[
+          {
+            'name': 'WonderFlix-Android-$version.apk',
+            'browser_download_url':
+                'https://x/WonderFlix-Android-$version.apk',
+          },
+          {
+            'name': 'WonderFlix-Android-$version.apk.sha256',
+            'browser_download_url':
+                'https://x/WonderFlix-Android-$version.apk.sha256',
           },
         ],
         if (appImage) ...[

@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/theme.dart';
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../ui/form_factor.dart';
 import '../../ui/tv_focusable.dart';
@@ -31,16 +32,17 @@ const _mutedStyle = TextStyle(
 ///
 /// La [key] può essere una `GlobalKey`: la pagina la usa per scorrere alla
 /// sezione.
-class SettingsSectionTitle extends StatelessWidget {
+class SettingsSectionTitle extends ConsumerWidget {
   const SettingsSectionTitle({super.key, required this.title, this.scope});
 
   final String title;
   final SettingsScope? scope;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final scope = this.scope;
+    final platform = ref.watch(hostPlatformProvider);
     return Padding(
       padding: const EdgeInsets.only(top: 32, bottom: 12),
       child: LayoutBuilder(
@@ -70,7 +72,9 @@ class SettingsSectionTitle extends StatelessWidget {
                     children: [
                       Icon(
                         scope == SettingsScope.device
-                            ? LucideIcons.monitor
+                            ? platform == HostPlatform.android
+                                ? LucideIcons.smartphone
+                                : LucideIcons.monitor
                             : LucideIcons.cloud,
                         size: 13,
                         color: WfColors.creamMuted,
@@ -79,9 +83,9 @@ class SettingsSectionTitle extends StatelessWidget {
                       Flexible(
                         child: Text(switch (scope) {
                           SettingsScope.device =>
-                            kIsWeb
-                                ? l.settingsScopeDeviceWeb
-                                : l.settingsScopeDevice,
+                            platform.isDesktop
+                                ? l.settingsScopeDevice
+                                : l.settingsScopeDeviceWeb,
                           SettingsScope.account => l.settingsScopeAccount,
                           SettingsScope.jellyfin => l.settingsScopeJellyfin,
                         }, textAlign: TextAlign.end, style: _mutedStyle),

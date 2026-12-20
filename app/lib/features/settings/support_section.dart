@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,9 +53,10 @@ class SupportSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final platform = ref.watch(hostPlatformProvider);
     // Su Linux, da un'AppImage, l'app si mette da sola nel menu (spec §8.3
     // dell'app per Linux): da qui la si toglie prima di cancellare il file.
-    final appImage = ref.watch(hostPlatformProvider) == HostPlatform.linux &&
+    final appImage = platform == HostPlatform.linux &&
         ref.watch(appImagePathProvider) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,8 +73,8 @@ class SupportSection extends ConsumerWidget {
               icon: LucideIcons.clipboardCopy,
               onPressed: () => unawaited(_copy(context, ref)),
             ),
-            // Nel browser i log restano in memoria: nessuna cartella.
-            if (!kIsWeb)
+            // Solo su desktop: su web e Android non c'è una cartella da aprire.
+            if (platform.isDesktop)
               WfButton.secondary(
                 label: l.settingsOpenLogs,
                 icon: LucideIcons.folderOpen,

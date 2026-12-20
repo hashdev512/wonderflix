@@ -15,6 +15,8 @@ class UpdateBanner extends StatefulWidget {
     required this.onRestart,
     required this.onLater,
     this.onOpenReleasePage,
+    this.isAndroid = false,
+    this.installPermissionNeeded = false,
   });
 
   final ReleaseInfo release;
@@ -24,6 +26,14 @@ class UpdateBanner extends StatefulWidget {
   /// Se c'è, l'AppImage non si può sostituire (`UpdateState.manual`): al posto
   /// di "Riavvia ora" si apre la pagina della release.
   final VoidCallback? onOpenReleasePage;
+
+  /// Su Android mobile si avvia l'installer APK: "Aggiorna ora" con icona
+  /// download al posto di "Riavvia ora".
+  final bool isAndroid;
+
+  /// Android non consente ancora di installare app sconosciute: mostra il
+  /// suggerimento per abilitarlo e ripremere Aggiorna.
+  final bool installPermissionNeeded;
 
   @override
   State<UpdateBanner> createState() => _UpdateBannerState();
@@ -86,8 +96,12 @@ class _UpdateBannerState extends State<UpdateBanner> {
                     const SizedBox(width: 8),
                     if (openPage == null)
                       WfButton.primary(
-                        label: l.updateRestartNow,
-                        icon: LucideIcons.rotateCw,
+                        label: widget.isAndroid
+                            ? l.updateInstallNow
+                            : l.updateRestartNow,
+                        icon: widget.isAndroid
+                            ? LucideIcons.download
+                            : LucideIcons.rotateCw,
                         onPressed: widget.onRestart,
                       )
                     else
@@ -125,6 +139,16 @@ class _UpdateBannerState extends State<UpdateBanner> {
                     ],
                   );
                 }),
+                if (widget.installPermissionNeeded) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    l.tvUpdatePermission,
+                    style: const TextStyle(
+                      color: WfColors.creamMuted,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

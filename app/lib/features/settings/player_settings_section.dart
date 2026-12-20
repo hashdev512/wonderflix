@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../core/platform/host_platform.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../admin/admin_kit.dart';
 import '../player/player_settings.dart';
@@ -66,8 +66,8 @@ class PlayerSettingsSection extends ConsumerWidget {
               onChanged: (value) =>
                   save(settings.copyWith(autoSkipIntro: value)),
             ),
-            // Nel browser la decodifica la sceglie il browser.
-            if (!kIsWeb)
+            // Solo su desktop: sul browser decide il browser, su Android Media3.
+            if (ref.watch(hostPlatformProvider).isDesktop)
               SettingsSwitchRow(
                 label: l.settingsHardwareDecoding,
                 hint: l.settingsHardwareDecodingHint,

@@ -18,6 +18,7 @@ class MandatoryUpdateScreen extends StatelessWidget {
     required this.onRetry,
     required this.onOpenReleasePage,
     this.releasePageOnFailure = false,
+    this.isAndroidMobile = false,
   });
 
   final UpdateState update;
@@ -27,9 +28,13 @@ class MandatoryUpdateScreen extends StatelessWidget {
   /// Caso [UpdateState.manual]: niente download, si aggiorna dal browser.
   final VoidCallback onOpenReleasePage;
 
-  /// Su Linux anche col download fallito c'è "Apri la pagina della release",
-  /// accanto a "Riprova": un errore che si ripete non lascia l'app bloccata.
+  /// Su Linux e Android mobile anche col download fallito c'è "Apri la pagina
+  /// della release", accanto a "Riprova": un errore che si ripete non lascia
+  /// l'app bloccata.
   final bool releasePageOnFailure;
+
+  /// Su Android mobile mostra il suggerimento per reinstallare dall'ultimo APK.
+  final bool isAndroidMobile;
 
   @override
   Widget build(BuildContext context) {
@@ -40,90 +45,96 @@ class MandatoryUpdateScreen extends StatelessWidget {
     const muted = TextStyle(color: WfColors.creamMuted);
     return Material(
       color: WfColors.bg,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(LucideIcons.download, color: WfColors.gold, size: 40),
-                const SizedBox(height: 16),
-                Text(l.updateRequiredTitle, style: WfText.display(36)),
-                const SizedBox(height: 8),
-                Text(l.updateRequiredBody(release.version.toString()),
-                    style: const TextStyle(color: WfColors.creamMuted)),
-                if (release.notes.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: SingleChildScrollView(
-                        child: ReleaseNotes(markdown: release.notes)),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                if (update.manual)
-                  Text(l.updateManualHint, style: muted)
-                else if (update.failed)
-                  Text(l.updateDownloadFailed,
-                      style: const TextStyle(color: WfColors.error))
-                else if (!update.ready) ...[
-                  // A 0% la barra gira: "0%" direbbe che non si muove niente.
-                  LinearProgressIndicator(
-                      value: progress == 0 ? null : progress),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(LucideIcons.download,
+                      color: WfColors.gold, size: 40),
+                  const SizedBox(height: 16),
+                  Text(l.updateRequiredTitle, style: WfText.display(36)),
                   const SizedBox(height: 8),
-                  Text(progress == null || progress == 0
-                      ? l.updateDownloadingStarted
-                      : l.updateDownloading((progress * 100).round())),
-                ],
-                const SizedBox(height: 16),
-                // Chiavi diverse: il pulsante si ricrea quando diventa
-                // attivo e l'autofocus scatta di nuovo (Invio lo preme).
-                if (update.manual)
-                  WfButton.primary(
-                      key: const ValueKey('release-page'),
-                      label: l.updateOpenReleasePage,
-                      icon: LucideIcons.externalLink,
+                  Text(l.updateRequiredBody(release.version.toString()),
+                      style: const TextStyle(color: WfColors.creamMuted)),
+                  if (release.notes.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: SingleChildScrollView(
+                          child: ReleaseNotes(markdown: release.notes)),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  if (update.manual)
+                    Text(l.updateManualHint, style: muted)
+                  else if (update.failed)
+                    Text(l.updateDownloadFailed,
+                        style: const TextStyle(color: WfColors.error))
+                  else if (!update.ready) ...[
+                    // A 0% la barra gira: "0%" direbbe che non si muove niente.
+                    LinearProgressIndicator(
+                        value: progress == 0 ? null : progress),
+                    const SizedBox(height: 8),
+                    Text(progress == null || progress == 0
+                        ? l.updateDownloadingStarted
+                        : l.updateDownloading((progress * 100).round())),
+                  ],
+                  const SizedBox(height: 16),
+                  // Chiavi diverse: il pulsante si ricrea quando diventa
+                  // attivo e l'autofocus scatta di nuovo (Invio lo preme).
+                  if (update.manual)
+                    WfButton.primary(
+                        key: const ValueKey('release-page'),
+                        label: l.updateOpenReleasePage,
+                        icon: LucideIcons.externalLink,
+                        autofocus: true,
+                        onPressed: onOpenReleasePage)
+                  else if (update.failed)
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        WfButton.primary(
+                            key: const ValueKey('retry'),
+                            label: l.retry,
+                            icon: LucideIcons.refreshCw,
+                            autofocus: true,
+                            onPressed: onRetry),
+                        if (releasePageOnFailure)
+                          WfButton.secondary(
+                              key: const ValueKey('failed-release-page'),
+                              label: l.updateOpenReleasePage,
+                              icon: LucideIcons.externalLink,
+                              onPressed: onOpenReleasePage),
+                      ],
+                    )
+                  else
+                    WfButton.primary(
+                      key: ValueKey('install-${update.ready}'),
+                      label: l.updateInstallNow,
+                      icon: LucideIcons.download,
                       autofocus: true,
-                      onPressed: onOpenReleasePage)
-                else if (update.failed)
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      WfButton.primary(
-                          key: const ValueKey('retry'),
-                          label: l.retry,
-                          icon: LucideIcons.refreshCw,
-                          autofocus: true,
-                          onPressed: onRetry),
-                      if (releasePageOnFailure)
-                        WfButton.secondary(
-                            key: const ValueKey('failed-release-page'),
-                            label: l.updateOpenReleasePage,
-                            icon: LucideIcons.externalLink,
-                            onPressed: onOpenReleasePage),
-                    ],
-                  )
-                else
-                  WfButton.primary(
-                    key: ValueKey('install-${update.ready}'),
-                    label: l.updateInstallNow,
-                    icon: LucideIcons.download,
-                    autofocus: true,
-                    onPressed: update.ready ? onInstall : null,
-                  ),
-                if (update.installPermissionNeeded) ...[
-                  const SizedBox(height: 16),
-                  Text(l.tvUpdatePermission, style: muted),
+                      onPressed: update.ready ? onInstall : null,
+                    ),
+                  if (update.installPermissionNeeded) ...[
+                    const SizedBox(height: 16),
+                    Text(l.tvUpdatePermission, style: muted),
+                  ],
+                  // Firma diversa o installer che non va: l'uscita c'è sempre.
+                  if (tv) ...[
+                    const SizedBox(height: 16),
+                    Text(tvReinstallHint(l), style: muted),
+                  ] else if (isAndroidMobile) ...[
+                    const SizedBox(height: 16),
+                    Text(l.androidUpdateReinstallHint, style: muted),
+                  ],
                 ],
-                // Firma diversa o installer che non va: l'uscita c'è sempre.
-                if (tv) ...[
-                  const SizedBox(height: 16),
-                  Text(tvReinstallHint(l), style: muted),
-                ],
-              ],
+              ),
             ),
           ),
         ),

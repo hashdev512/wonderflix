@@ -83,7 +83,17 @@ final avatarFilePickerProvider = Provider<AvatarFilePicker>(
   (ref) => (label) async {
     final file = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(label: label, extensions: avatarFileExtensions),
+        XTypeGroup(
+          label: label,
+          extensions: avatarFileExtensions,
+          mimeTypes: const [
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'image/gif',
+            'image/bmp',
+          ],
+        ),
       ],
     );
     if (file == null) return null;

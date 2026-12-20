@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -749,5 +750,102 @@ void main() {
         isFalse);
     expect(enabled(HostPlatform.windows), isTrue);
     expect(enabled(HostPlatform.windows, release: false), isFalse);
+  });
+
+  group('Android mobile', () {
+    String inDownloads(String name) =>
+        '${downloads.path}${Platform.pathSeparator}$name';
+
+    test('updateTargetProvider mappa HostPlatform.android a UpdateTarget.android',
+        () {
+      final target = ProviderContainer.test(overrides: [
+        hostPlatformProvider.overrideWithValue(HostPlatform.android),
+        androidTvProvider.overrideWithValue(false),
+      ]).read(updateTargetProvider);
+      expect(target, UpdateTarget.android);
+    });
+
+    test('scarica e verifica l\'APK di Android mobile', () async {
+      api.latest = latestJson('0.2.0', androidApk: true);
+      final state = await checked(container(platform: HostPlatform.android));
+      expect(state.ready, isTrue);
+      expect(state.installer!.path, endsWith('WonderFlix-Android-0.2.0.apk'));
+      expect(state.installPermissionNeeded, isFalse);
+    });
+
+    test('una release con solo APK TV viene ignorata, anche obbligatoria',
+        () async {
+      api.latest = latestJson('0.2.0',
+          apk: true, body: '<!-- wonderflix:min-version=0.2.0 -->');
+      final state = await checked(container(platform: HostPlatform.android));
+      expect(api.latestCalls, 1);
+      expect(api.downloads, 0);
+      expect(state.release, isNull);
+      expect(state.mandatory, isFalse);
+    });
+
+    test('pulisce gli APK Android precedenti e conserva quelli più nuovi',
+        () async {
+      api.latest = null;
+      final oldApk = File(inDownloads('WonderFlix-Android-0.32.0.apk'))
+        ..writeAsBytesSync(const [0]);
+      final newerPart = File(inDownloads('WonderFlix-Android-0.34.0.apk.part'))
+        ..writeAsBytesSync(const [0]);
+      await checked(container(version: '0.33.0', platform: HostPlatform.android));
+      expect(oldApk.existsSync(), isFalse);
+      expect(newerPart.existsSync(), isTrue);
+
+      final previousApk = File(inDownloads('WonderFlix-Android-0.1.5.apk'))
+        ..writeAsBytesSync(const [0]);
+      api.latest = latestJson('0.2.0', androidApk: true);
+      await checked(container(version: '0.1.0', platform: HostPlatform.android));
+      expect(previousApk.existsSync(), isFalse);
+    });
+
+    test('installUpdateProvider invoca installApk sul canale wonderflix/device',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('wonderflix/device');
+      final calls = <MethodCall>[];
+      var nextResult = 'needsPermission';
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return nextResult;
+      });
+      addTearDown(() => TestDefaultBinaryMessengerBinding
+          .instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+
+      final c = ProviderContainer.test(overrides: [
+        hostPlatformProvider.overrideWithValue(HostPlatform.android),
+        androidTvProvider.overrideWithValue(false),
+      ]);
+      final installer = File(inDownloads('WonderFlix-Android-0.2.0.apk'));
+      final install = c.read(installUpdateProvider);
+
+      expect(await install(installer, fakeInstallerSha256),
+          InstallOutcome.needsPermission);
+      nextResult = 'started';
+      expect(await install(installer, fakeInstallerSha256),
+          InstallOutcome.started);
+
+      expect(calls, hasLength(2));
+      for (final call in calls) {
+        expect(call.method, 'installApk');
+        expect(call.arguments, {'path': installer.path});
+      }
+    });
+
+    test('updateDownloadDirectoryPath su Android usa la cartella temporanea',
+        () {
+      expect(
+          updateDownloadDirectoryPath(
+              target: UpdateTarget.android,
+              env: const {'HOME': '/data'},
+              systemTemp: '/tmp',
+              separator: '/'),
+          '/tmp/WonderFlix');
+    });
   });
 }

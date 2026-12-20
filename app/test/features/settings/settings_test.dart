@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wonderflix/app/providers.dart';
 import 'package:wonderflix/app/window_setup.dart';
@@ -644,4 +645,52 @@ void main() {
     expect(tester.getTopLeft(find.byKey(_section('home'))).dy,
         inInclusiveRange(0, 600));
   });
+
+  testWidgets('su Android mobile nasconde opzioni desktop e usa testi dispositivo',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(tester, const Scaffold(body: SettingsScreen()),
+        surfaceSize: const Size(1440, 2400),
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          hostPlatformProvider.overrideWithValue(HostPlatform.android),
+          accountAvailableProvider.overrideWithValue(false),
+          clientInfoProvider.overrideWithValue(testClientInfo),
+          sessionControllerProvider.overrideWith(
+              () => FakeSessionController(const SessionSignedIn(testUser))),
+          userConfigApiProvider.overrideWithValue(FakeUserConfigApi()),
+          ...homeSettingsOverrides(),
+        ]);
+    await tester.pump();
+
+    expect(find.byKey(_section('discord')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-nav-discord')), findsNothing);
+    expect(find.text('Decodifica hardware'), findsNothing);
+    expect(find.text('Apri la cartella dei log'), findsNothing);
+    expect(find.text('Copia diagnostica'), findsOneWidget);
+    expect(find.text('Questo dispositivo'), findsNWidgets(2),
+        reason: 'Riproduzione e App');
+    expect(find.text('Questo PC'), findsNothing);
+    expect(find.byIcon(LucideIcons.smartphone), findsNWidgets(2));
+    expect(find.byIcon(LucideIcons.monitor), findsNothing);
+    expect(find.text('Solo su questo dispositivo'), findsOneWidget);
+    expect(find.text('Solo su questo PC'), findsNothing);
+  });
+
+  for (final platform in [HostPlatform.androidTv, HostPlatform.web]) {
+    testWidgets(
+        'SettingsSectionTitle su ${platform.name} mostra dispositivo e monitor',
+        (tester) async {
+      await pumpApp(
+          tester,
+          const Scaffold(
+              body: SettingsSectionTitle(
+                  title: 'Riproduzione', scope: SettingsScope.device)),
+          overrides: [hostPlatformProvider.overrideWithValue(platform)]);
+
+      expect(find.text('Questo dispositivo'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.monitor), findsOneWidget);
+    });
+  }
 }

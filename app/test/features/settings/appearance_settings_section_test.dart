@@ -40,6 +40,24 @@ void main() {
     expect(find.textContaining('desktop'), findsOneWidget);
   });
 
+  testWidgets('su Android: «Come il sistema» e il suggerimento accessibilità',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpApp(
+      tester,
+      const Scaffold(body: AppearanceSettingsSection()),
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        hostPlatformProvider.overrideWithValue(HostPlatform.android),
+      ],
+    );
+    expect(find.text('Come il sistema'), findsOneWidget);
+    expect(find.text('Come Windows'), findsNothing);
+    expect(find.textContaining('Rimuovi animazioni'), findsOneWidget);
+    expect(find.textContaining('accessibilità di Android'), findsOneWidget);
+  });
+
   testWidgets('la lingua dell\'app sta nella sezione e si salva', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

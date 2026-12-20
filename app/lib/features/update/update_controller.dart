@@ -79,8 +79,8 @@ final updateTargetProvider = Provider<UpdateTarget>((ref) {
   if (ref.watch(androidTvProvider)) return UpdateTarget.tv;
   return switch (ref.watch(hostPlatformProvider)) {
     HostPlatform.linux => UpdateTarget.linux,
-    // Temporaneo finché T11 non aggiunge UpdateTarget.android.
-    HostPlatform.android || HostPlatform.androidTv => UpdateTarget.tv,
+    HostPlatform.android => UpdateTarget.android,
+    HostPlatform.androidTv => UpdateTarget.tv,
     HostPlatform.windows || HostPlatform.web => UpdateTarget.windows,
   };
 });
@@ -152,7 +152,8 @@ final updateDownloadDirectoryProvider = Provider<Directory>((ref) => Directory(
 final installUpdateProvider =
     Provider<Future<InstallOutcome> Function(File installer, String? sha256)>(
         (ref) {
-  if (ref.watch(updateTargetProvider) == UpdateTarget.linux) {
+  final target = ref.watch(updateTargetProvider);
+  if (target == UpdateTarget.linux) {
     final appImage = ref.watch(appImagePathProvider);
     return (installer, sha256) async {
       if (appImage == null) throw StateError('APPIMAGE non impostato');
@@ -169,7 +170,7 @@ final installUpdateProvider =
       exit(0);
     };
   }
-  if (ref.watch(androidTvProvider)) {
+  if (target == UpdateTarget.tv || target == UpdateTarget.android) {
     return (installer, _) async {
       _log.info('avvio dell\'installer di Android');
       final outcome = await const MethodChannel('wonderflix/device')
@@ -398,7 +399,7 @@ class UpdateController extends Notifier<UpdateState> {
   }
 
   static final _installerFile = RegExp(
-      r'^WonderFlix-(?:Setup-(.+)\.exe|TV-(.+)\.apk|(.+)-x86_64\.AppImage)'
+      r'^WonderFlix-(?:Setup-(.+)\.exe|(?:TV|Android)-(.+)\.apk|(.+)-x86_64\.AppImage)'
       r'(\.part)?$');
 
   bool _canReplaceAppImage() {
@@ -459,6 +460,7 @@ class UpdateController extends Notifier<UpdateState> {
       if (entity is File &&
           (name.startsWith('WonderFlix-Setup-') ||
               name.startsWith('WonderFlix-TV-') ||
+              name.startsWith('WonderFlix-Android-') ||
               _installerFile.firstMatch(name)?[3] != null) &&
           entity.path != keep.path &&
           !_isRunningAppImage(entity)) {

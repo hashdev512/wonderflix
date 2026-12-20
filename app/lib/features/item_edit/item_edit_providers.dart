@@ -39,7 +39,11 @@ final imageFilePickerProvider = Provider<ImageFilePicker>(
   (ref) => (label) async {
     final file = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(label: label, extensions: imageFileExtensions),
+        XTypeGroup(
+          label: label,
+          extensions: imageFileExtensions,
+          mimeTypes: const ['image/jpeg', 'image/png'],
+        ),
       ],
     );
     if (file == null) return null;

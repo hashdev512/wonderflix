@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:pub_semver/pub_semver.dart';
 
-/// Il pacchetto da aggiornare: installer di Windows, AppImage di Linux o APK
-/// della TV.
-enum UpdateTarget { windows, linux, tv }
+/// Il pacchetto da aggiornare: installer di Windows, AppImage di Linux, APK
+/// Android mobile o APK della TV.
+enum UpdateTarget { windows, linux, android, tv }
 
 /// Una release di WonderFlix pubblicata su GitHub, con l'installer.
 class ReleaseInfo {
@@ -28,7 +28,8 @@ class ReleaseInfo {
   final Version? minVersion;
 
   /// Il file da installare: `WonderFlix-Setup-X.Y.Z.exe`, su Linux
-  /// `WonderFlix-X.Y.Z-x86_64.AppImage`, sulla TV `WonderFlix-TV-X.Y.Z.apk`.
+  /// `WonderFlix-X.Y.Z-x86_64.AppImage`, su Android mobile
+  /// `WonderFlix-Android-X.Y.Z.apk`, sulla TV `WonderFlix-TV-X.Y.Z.apk`.
   final String installerName;
   final Uri installerUrl;
 
@@ -60,6 +61,7 @@ ReleaseInfo? parseRelease(Map<String, dynamic> json,
   final installerName = switch (target) {
     UpdateTarget.windows => 'WonderFlix-Setup-$version.exe',
     UpdateTarget.linux => 'WonderFlix-$version-x86_64.AppImage',
+    UpdateTarget.android => 'WonderFlix-Android-$version.apk',
     UpdateTarget.tv => 'WonderFlix-TV-$version.apk',
   };
   Uri? installerUrl;

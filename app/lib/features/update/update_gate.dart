@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pub_semver/pub_semver.dart';
 
 import '../../app/motion.dart';
+import '../../app/shell_bottom_bar.dart';
+import '../../core/platform/host_platform.dart';
 import '../../ui/form_factor.dart';
 import '../player/player_active.dart';
 import 'mandatory_update_screen.dart';
@@ -57,13 +59,14 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     super.dispose();
   }
 
-  /// Sulla TV, Indietro sotto la schermata obbligatoria muoverebbe l'app
-  /// nascosta (anche una pagina profonda) e l'avviso del doppio Indietro
-  /// resterebbe coperto: si esce subito.
+  /// Su Android (TV e mobile), Indietro sotto la schermata obbligatoria
+  /// muoverebbe l'app nascosta (anche una pagina profonda) e l'avviso del
+  /// doppio Indietro resterebbe coperto: si esce subito.
   @override
   Future<bool> didPopRoute() async {
     if (!mounted ||
-        !FormFactor.of(context).tv ||
+        !(FormFactor.of(context).tv ||
+            ref.read(hostPlatformProvider).isAndroid) ||
         !ref.read(updateBlockedProvider)) {
       return false;
     }
@@ -78,6 +81,13 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     final blocked = ref.watch(updateBlockedProvider);
     final controller = ref.read(updateControllerProvider.notifier);
     final release = update.release;
+    final target = ref.watch(updateTargetProvider);
+    final compact = FormFactor.of(context).compact;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final bannerBottom = compact && !keyboard
+        ? shellBottomBarHeight + safeBottom + 12
+        : safeBottom + 24;
 
     // Sulla TV niente banner: l'aggiornamento arriva col piano di
     // distribuzione. Nel caso manuale (AppImage non scrivibile) non c'è
@@ -93,6 +103,8 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
         ? UpdateBanner(
             key: ValueKey(release.version.toString()),
             release: release,
+            isAndroid: target == UpdateTarget.android,
+            installPermissionNeeded: update.installPermissionNeeded,
             onRestart: () => unawaited(controller.install()),
             onLater: () => setState(() => _postponed = release.version),
             onOpenReleasePage: update.manual
@@ -108,7 +120,8 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
             onRetry: controller.retry,
             onOpenReleasePage: () => unawaited(controller.openReleasePage()),
             releasePageOnFailure:
-                ref.watch(updateTargetProvider) == UpdateTarget.linux,
+                target == UpdateTarget.linux || target == UpdateTarget.android,
+            isAndroidMobile: target == UpdateTarget.android,
           )
         : const SizedBox.shrink(key: ValueKey('no-update'));
 
@@ -123,7 +136,7 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
         Positioned(
           left: 24,
           right: 24,
-          bottom: 24,
+          bottom: bannerBottom,
           child: Center(
             child: AnimatedSwitcher(
               duration: duration,

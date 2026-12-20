@@ -20,10 +20,13 @@ class AppearanceSettingsSection extends ConsumerWidget {
     final setting = ref.watch(motionSettingProvider);
     final locale = ref.watch(localeProvider);
     final (systemLabel, systemHint) = switch (ref.watch(hostPlatformProvider)) {
-      // Temporaneo finché T11 non collega le stringhe Android dedicate.
-      HostPlatform.web || HostPlatform.android => (
+      HostPlatform.web => (
           l.settingsAnimationsSystemWeb,
           l.settingsAnimationsHintWeb
+        ),
+      HostPlatform.android => (
+          l.settingsAnimationsSystemAndroid,
+          l.settingsAnimationsHintAndroid
         ),
       HostPlatform.linux => (
           l.settingsAnimationsSystemLinux,
