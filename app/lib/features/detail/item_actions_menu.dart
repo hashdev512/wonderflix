@@ -160,6 +160,7 @@ class ItemActionsButton extends ConsumerWidget {
     required this.item,
     this.extra = const [],
     this.tvOnly = false,
+    this.outlined = false,
   });
 
   final JellyfinItem item;
@@ -168,6 +169,10 @@ class ItemActionsButton extends ConsumerWidget {
   /// Sulla TV: solo "Segnala un problema" e "Info tecniche", senza sottotitoli
   /// né strumenti dei metadati.
   final bool tvOnly;
+
+  /// Bordo circolare e stesso ingombro di `WfIconToggle` (azioni con etichetta
+  /// nella testata della scheda).
+  final bool outlined;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -179,6 +184,20 @@ class ItemActionsButton extends ConsumerWidget {
     );
     if (groups.isEmpty && extra.isEmpty) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
+    if (outlined) {
+      const side = BorderSide(color: WfColors.border);
+      return IconButton(
+        tooltip: l.itemActionsMenu,
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(_buttonSize),
+          fixedSize: const Size.square(_buttonSize),
+          foregroundColor: WfColors.cream,
+          side: side,
+        ).copyWith(side: tvButtonSide(FormFactor.of(context).tv, side)),
+        icon: const Icon(LucideIcons.ellipsis, size: _iconSize),
+        onPressed: () => unawaited(_open(context, l, groups)),
+      );
+    }
     return SizedBox.square(
       dimension: _buttonSize,
       child: IconButton(

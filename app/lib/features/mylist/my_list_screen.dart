@@ -267,6 +267,11 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
               onToggleWatched: () =>
                   setState(() => _watchedOpen = !_watchedOpen),
             );
+            final showTools =
+                view.resume.isNotEmpty ||
+                view.start.isNotEmpty ||
+                view.watched.isNotEmpty ||
+                view.noResults;
             return [
               band(
                 height: height,
@@ -287,20 +292,21 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                         autofocus: tv,
                       ),
               ),
-              top(
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
-                  sliver: SliverToBoxAdapter(
-                    child: MyListTools(
-                      view: view,
-                      filters: _filters,
-                      autofocus: tv && hero == null,
-                      onChanged: (filters) =>
-                          setState(() => _filters = filters),
+              if (showTools)
+                top(
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    sliver: SliverToBoxAdapter(
+                      child: MyListTools(
+                        view: view,
+                        filters: _filters,
+                        autofocus: tv && hero == null,
+                        onChanged: (filters) =>
+                            setState(() => _filters = filters),
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (view.noResults)
                 SliverToBoxAdapter(child: _noResults(l))
               else if (tv)

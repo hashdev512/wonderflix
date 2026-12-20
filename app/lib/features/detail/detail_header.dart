@@ -407,7 +407,12 @@ class DetailHeader extends ConsumerWidget {
       );
       if (groups.isEmpty && extra.isEmpty) return null;
       return _LabeledAction(
-        button: ItemActionsButton(item: item, tvOnly: tv, extra: extra),
+        button: ItemActionsButton(
+          item: item,
+          tvOnly: tv,
+          extra: extra,
+          outlined: true,
+        ),
         label: l.detailActionMore,
       );
     }

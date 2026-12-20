@@ -660,4 +660,39 @@ void main() {
       expectBandFits(tester);
     });
   }
+
+  testWidgets('con un solo titolo non finito nasconde la barra di ordinamento', (
+    tester,
+  ) async {
+    await pumpList(
+      tester,
+      apiWith([testItem(id: 'only', name: 'Solo', favorite: true)]),
+      size: const Size(411, 915),
+    );
+    expect(find.byType(MyListBandAction), findsOneWidget);
+    expect(find.byType(MyListTools), findsNothing);
+  });
+
+  testWidgets('con due titoli o un solo titolo visto mostra gli attrezzi', (
+    tester,
+  ) async {
+    await pumpList(
+      tester,
+      apiWith([
+        testItem(id: 'a', name: 'Alfa', favorite: true),
+        testItem(id: 'b', name: 'Beta', favorite: true),
+      ]),
+      size: const Size(411, 915),
+    );
+    expect(find.byType(MyListTools), findsOneWidget);
+
+    await pumpList(
+      tester,
+      apiWith([
+        testItem(id: 'done', name: 'Visto', favorite: true, played: true),
+      ]),
+    );
+    expect(find.byType(MyListBandAction), findsNothing);
+    expect(find.byType(MyListTools), findsOneWidget);
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,6 +11,7 @@ import 'package:wonderflix/features/detail/item_detail_screen.dart';
 import 'package:wonderflix/features/item_edit/item_edit_providers.dart';
 import 'package:wonderflix/features/library/library_providers.dart';
 import 'package:wonderflix/features/social/social_providers.dart';
+import 'package:wonderflix/ui/wf_buttons.dart';
 
 import '../../support/fake_session_controller.dart';
 import '../../support/item_edit_fakes.dart';
@@ -172,9 +174,11 @@ void main() {
   Future<void> pumpDetail(WidgetTester tester, String id,
       {bool reports = true,
       FakeItemEditApi? editApi,
+      Size surfaceSize = const Size(1440, 900),
       JellyfinUser user = const JellyfinUser(
           id: 'u1', name: 'Mario', enableSubtitleManagement: true)}) async {
     await pumpApp(tester, Scaffold(body: ItemDetailScreen(itemId: id)),
+        surfaceSize: surfaceSize,
         overrides: [
           libraryApiProvider.overrideWithValue(api),
           if (editApi != null) itemEditApiProvider.overrideWithValue(editApi),
@@ -458,5 +462,37 @@ void main() {
     // router lancerebbe e il test fallirebbe.
     expect(find.text('Info tecniche…'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('su Android mobile Altro e La mia lista restano allineati',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await pumpDetail(tester, 'm1', surfaceSize: const Size(411, 915));
+      final header = find.byType(DetailHeader);
+      final moreButton = find.descendant(
+          of: header, matching: find.byType(ItemActionsButton));
+      final favButton = find
+          .descendant(of: header, matching: find.byType(WfIconToggle))
+          .first;
+      final moreLabel =
+          find.descendant(of: header, matching: find.text('Altro'));
+      final favLabel =
+          find.descendant(of: header, matching: find.text('La mia lista'));
+      expect(moreButton, findsOneWidget);
+      expect(tester.widget<ItemActionsButton>(moreButton).outlined, isTrue);
+      expect(
+        (tester.getCenter(moreButton).dy - tester.getCenter(favButton).dy)
+            .abs(),
+        lessThanOrEqualTo(0.5),
+      );
+      expect(
+        (tester.getCenter(moreLabel).dy - tester.getCenter(favLabel).dy).abs(),
+        lessThanOrEqualTo(0.5),
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }
