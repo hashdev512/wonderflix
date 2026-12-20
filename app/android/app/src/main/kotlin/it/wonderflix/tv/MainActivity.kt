@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -14,7 +15,14 @@ import it.wonderflix.tv.player.PlayerViewFactory
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    // Inizializzazione lazy: FlutterActivity.onCreate invoca configureFlutterEngine prima di ritornare.
+    private val hooks by lazy { FlavorHooks(this) }
     private var players: PlayerRegistry? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        hooks.onCreate(intent)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -22,16 +30,17 @@ class MainActivity : FlutterActivity() {
         players = registry
         flutterEngine.platformViewsController.registry
             .registerViewFactory("wonderflix/player_view", PlayerViewFactory(registry))
-        // Nome scelto in Impostazioni → Il mio Fire TV, per l'elenco dispositivi di Jellyfin.
+        // Nome e tipo dispositivo per l'elenco dispositivi di Jellyfin.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "wonderflix/device")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "name" -> result.success(
                         mapOf(
-                            "settingsName" to Settings.Global.getString(contentResolver, "device_name"),
-                            "model" to Build.MODEL,
+                            "settingsName" to deviceSettingsName(),
+                            "model" to deviceModel(),
                         ),
                     )
+                    "isTv" -> result.success(BuildConfig.IS_TV)
                     "installApk" -> try {
                         result.success(installApk(File(call.argument<String>("path")!!)))
                     } catch (e: Exception) {
@@ -40,6 +49,39 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        hooks.configureFlutterEngine(flutterEngine)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        hooks.onNewIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (!hooks.onRequestPermissionsResult(requestCode, permissions, grantResults)) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
+    }
+
+    private fun deviceSettingsName(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
+        } else {
+            Settings.Global.getString(contentResolver, "device_name")
+        }
+
+    private fun deviceModel(): String {
+        val manufacturer = (Build.MANUFACTURER ?: "").trim()
+        val model = (Build.MODEL ?: "").trim()
+        if (manufacturer.isEmpty() || model.startsWith(manufacturer, ignoreCase = true)) {
+            return model
+        }
+        return "$manufacturer $model".trim()
     }
 
     // Aggiornamento (features/update): "needsPermission" apre le impostazioni del permesso e
@@ -78,6 +120,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         players?.disposeAll()
         players = null
+        hooks.cleanUpFlutterEngine()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

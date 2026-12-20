@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.ViewGroup
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -42,8 +43,14 @@ class TvPlayer(context: Context, private val id: Int, private val emit: (String,
     private val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, AssHandlerConfig(maxRenderPixels = 1920 * 1080))
     private val assParserFactory = AssSubtitleParserFactory(assHandler)
     private val extractorsFactory = DefaultExtractorsFactory().withAssMkvSupport(assParserFactory, assHandler)
+    private val audioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+        .build()
     private val player = ExoPlayer.Builder(context.applicationContext)
         .setRenderersFactory(AssRenderersFactory(assHandler, DefaultRenderersFactory(context.applicationContext)))
+        .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+        .setHandleAudioBecomingNoisy(true)
         .build()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {

@@ -27,9 +27,27 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            applicationId = "it.wonderflix.tv"
+            buildConfigField("boolean", "IS_TV", "true")
+        }
+        create("mobile") {
+            dimension = "device"
+            applicationId = "it.wonderflix.app"
+            buildConfigField("boolean", "IS_TV", "false")
+        }
     }
 
     defaultConfig {
@@ -40,12 +58,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = versionCodeOf(flutter.versionName)
         versionName = flutter.versionName
-        // Solo ARM (Fire TV). Niente --split-per-abi: Flutter aggiungerebbe ABI * 1000 al
-        // versionCode (0.33.5 armeabi-v7a = 34005 > 0.34.0 = 34000) e gli aggiornamenti verrebbero rifiutati.
+        // Niente --split-per-abi: Flutter aggiungerebbe ABI * 1000 al versionCode
+        // (0.33.5 armeabi-v7a = 34005 > 0.34.0 = 34000) e gli aggiornamenti verrebbero rifiutati.
+        // Gli abiFilters stanno nei buildTypes: debug include x86_64 per l'emulatore, profile e release solo ARM.
         if (project.hasProperty("split-per-abi")) {
             throw GradleException("Un solo APK: niente --split-per-abi, vedi CLAUDE.md")
         }
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     signingConfigs {
@@ -60,7 +78,28 @@ android {
     }
 
     buildTypes {
-        release {
+        getByName("debug") {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+            }
+        }
+        // Creato dal plugin Flutter prima di questo blocco con initWith(debug).
+        getByName("profile") {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+            }
+        }
+        getByName("release") {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.getByName(if (keyProperties != null) "release" else "debug")
         }
     }
@@ -83,4 +122,17 @@ dependencies {
     implementation("io.github.peerless2012:ass-media:0.5.1")
     // AssRender (scala dei caratteri ASS): ass-media lo dichiara solo a runtime.
     implementation("io.github.peerless2012:ass-kt:0.5.1")
+
+    "mobileImplementation"("androidx.media3:media3-session:1.11.1")
+    "mobileImplementation"(platform("com.google.firebase:firebase-bom:35.3.0"))
+    "mobileImplementation"("com.google.firebase:firebase-messaging")
+    "mobileImplementation"("androidx.core:core-ktx:1.15.0")
+}
+
+// Applica Google Services solo se il file di configurazione mobile è presente;
+// in tal caso disattiva comunque i task del flavor TV.
+if (file("src/mobile/google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    tasks.matching { it.name.startsWith("processTv") && it.name.endsWith("GoogleServices") }
+        .configureEach { enabled = false }
 }
