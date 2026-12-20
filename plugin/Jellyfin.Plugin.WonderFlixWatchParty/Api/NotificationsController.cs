@@ -65,6 +65,23 @@ public class NotificationsController(
         return NoContent();
     }
 
+    /// <summary>Iscrive il dispositivo Android di chi chiama alle push FCM; 400 se FCM non è configurato o il token non è valido.</summary>
+    [HttpPost("Notifications/FcmSubscriptions")]
+    public async Task<ActionResult> SubscribeFcm([FromBody] FcmSubscribeRequest? request)
+    {
+        var auth = await authorizationContext.GetAuthorizationInfo(HttpContext).ConfigureAwait(false);
+        return push.SubscribeFcm(auth.UserId, auth.DeviceId, request) == HubStatus.Ok ? NoContent() : BadRequest();
+    }
+
+    /// <summary>Toglie l'iscrizione FCM di chi chiama; se non c'è, 204 lo stesso.</summary>
+    [HttpDelete("Notifications/FcmSubscriptions")]
+    public async Task<ActionResult> UnsubscribeFcm([FromBody] FcmUnsubscribeRequest? request)
+    {
+        var auth = await authorizationContext.GetAuthorizationInfo(HttpContext).ConfigureAwait(false);
+        push.UnsubscribeFcm(auth.UserId, request?.Token ?? string.Empty);
+        return NoContent();
+    }
+
     // Seerr non configurato o non raggiungibile: chi chiama non approva, la richiesta non fallisce.
     private async Task<(bool IsAdmin, bool IsApprover)> RolesAsync(Guid userId, CancellationToken cancellationToken)
     {

@@ -23,6 +23,23 @@ public sealed class PushSubscription
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>Un dispositivo Android iscritto alle push FCM. Lo stesso token con due utenti sono due iscrizioni.</summary>
+public sealed class FcmSubscription
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>Token di registrazione FCM del dispositivo: non va mai nei log.</summary>
+    public string Token { get; set; } = string.Empty;
+
+    /// <summary>Il dispositivo Jellyfin della sessione che ha iscritto: se la sessione sparisce, l'iscrizione va tolta.</summary>
+    public string DeviceId { get; set; } = string.Empty;
+
+    /// <summary>"it" o "en".</summary>
+    public string Language { get; set; } = "en";
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>
 /// Contenuto di notifications.json. Tutto nullable: un file scritto a mano o
 /// rovinato si scopre in <see cref="NotificationBook.FromFile"/>.
@@ -36,6 +53,9 @@ public sealed class NotificationFile
 
     [JsonPropertyName("Subscriptions")]
     public List<PushSubscription?>? Subscriptions { get; set; } = [];
+
+    [JsonPropertyName("FcmSubscriptions")]
+    public List<FcmSubscription?>? FcmSubscriptions { get; set; } = [];
 
     /// <summary>Per utente (formato "N") i tipi spenti: di default tutto è acceso.</summary>
     [JsonPropertyName("Disabled")]
@@ -52,6 +72,7 @@ public sealed class NotificationBook
     public const int MaxPerUser = 20;
 
     private readonly List<PushSubscription> _subscriptions = [];
+    private readonly List<FcmSubscription> _fcmSubscriptions = [];
     private readonly Dictionary<Guid, HashSet<string>> _disabled = [];
 
     /// <summary>
@@ -81,6 +102,30 @@ public sealed class NotificationBook
 
     public IReadOnlyList<PushSubscription> For(Guid userId) =>
         _subscriptions.Where(s => s.UserId == userId).ToList();
+
+    /// <summary>
+    /// Aggiunge l'iscrizione FCM, o sostituisce quella con lo stesso utente e lo stesso token; oltre
+    /// <see cref="MaxPerUser"/> toglie la più vecchia dell'utente.
+    /// </summary>
+    public void UpsertFcm(FcmSubscription subscription)
+    {
+        _fcmSubscriptions.RemoveAll(s => SameFcm(s, subscription.UserId, subscription.Token));
+        _fcmSubscriptions.Add(subscription);
+        var mine = FcmFor(subscription.UserId);
+        if (mine.Count > MaxPerUser)
+        {
+            _fcmSubscriptions.Remove(mine.MinBy(s => s.CreatedAt)!);
+        }
+    }
+
+    public bool RemoveFcm(Guid userId, string token) =>
+        _fcmSubscriptions.RemoveAll(s => SameFcm(s, userId, token)) > 0;
+
+    /// <summary>Toglie proprio quella riga FCM (letta prima con <see cref="FcmFor"/>); false se intanto è stata sostituita.</summary>
+    public bool RemoveFcm(FcmSubscription subscription) => _fcmSubscriptions.Remove(subscription);
+
+    public IReadOnlyList<FcmSubscription> FcmFor(Guid userId) =>
+        _fcmSubscriptions.Where(s => s.UserId == userId).ToList();
 
     public bool IsEnabled(Guid userId, string type) =>
         !(_disabled.TryGetValue(userId, out var off) && off.Contains(type));
@@ -119,8 +164,13 @@ public sealed class NotificationBook
             _disabled.Remove(user);
         }
 
-        var gone = _subscriptions.Select(s => s.UserId).Distinct().Where(u => !userExists(u)).ToHashSet();
-        return _subscriptions.RemoveAll(s => gone.Contains(s.UserId));
+        var gone = _subscriptions.Select(s => s.UserId)
+            .Concat(_fcmSubscriptions.Select(s => s.UserId))
+            .Distinct()
+            .Where(u => !userExists(u))
+            .ToHashSet();
+        return _subscriptions.RemoveAll(s => gone.Contains(s.UserId))
+            + _fcmSubscriptions.RemoveAll(s => gone.Contains(s.UserId));
     }
 
     public static NotificationBook FromFile(NotificationFile file)
@@ -134,6 +184,16 @@ public sealed class NotificationBook
             }
 
             book.Upsert(subscription);
+        }
+
+        foreach (var subscription in file.FcmSubscriptions ?? [])
+        {
+            if (subscription is null || subscription.UserId == Guid.Empty || string.IsNullOrWhiteSpace(subscription.Token))
+            {
+                throw new FormatException("iscrizione FCM non valida");
+            }
+
+            book.UpsertFcm(subscription);
         }
 
         foreach (var (key, types) in file.Disabled ?? [])
@@ -152,9 +212,13 @@ public sealed class NotificationBook
     public NotificationFile ToFile() => new()
     {
         Subscriptions = _subscriptions.Select(s => (PushSubscription?)s).ToList(),
+        FcmSubscriptions = _fcmSubscriptions.Select(s => (FcmSubscription?)s).ToList(),
         Disabled = _disabled.ToDictionary(p => p.Key.ToString("N"), p => (List<string>?)p.Value.Order().ToList()),
     };
 
     private static bool Same(PushSubscription s, Guid userId, string endpoint) =>
         s.UserId == userId && s.Endpoint == endpoint;
+
+    private static bool SameFcm(FcmSubscription s, Guid userId, string token) =>
+        s.UserId == userId && s.Token == token;
 }

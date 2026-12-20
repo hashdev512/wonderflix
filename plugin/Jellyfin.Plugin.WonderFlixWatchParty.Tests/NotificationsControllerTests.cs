@@ -16,9 +16,23 @@ namespace Jellyfin.Plugin.WonderFlixWatchParty.Tests;
 
 public sealed class NotificationsControllerTests : IDisposable
 {
+    private sealed class FakeFcmPushTransport : IFcmPushTransport
+    {
+        public bool IsConfigured { get; set; } = true;
+
+        public List<(string Token, string Title, string Body, string Route, string Tag)> Sent { get; } = [];
+
+        public Task<PushResult> SendAsync(string token, string title, string body, string route, string tag, CancellationToken ct)
+        {
+            Sent.Add((token, title, body, route, tag));
+            return Task.FromResult(PushResult.Sent);
+        }
+    }
+
     private readonly TempFolder _folder = new();
     private readonly FakeServer _server = new();
     private readonly FakePushTransport _transport = new();
+    private readonly FakeFcmPushTransport _fcm = new();
     private readonly FakeDeviceAccess _devices = new();
     private readonly FakeSeerrClient _seerr = new();
     private readonly PushService _push;
@@ -32,7 +46,7 @@ public sealed class NotificationsControllerTests : IDisposable
         _push = new PushService(
             new NotificationStore(_folder.NotificationsFile, NullLogger<NotificationStore>.Instance),
             new VapidKeyProvider(() => null, () => { }),
-            _transport, _devices, _server, TimeProvider.System, NullLogger<PushService>.Instance);
+            _transport, _devices, _server, TimeProvider.System, NullLogger<PushService>.Instance, _fcm);
         _seerrUsers = new SeerrUserMap(_seerr, TimeProvider.System, NullLogger<SeerrUserMap>.Instance);
         _mario = _server.AddUser("Mario");
         _admin = _server.AddUser("Admin", isAdmin: true);
@@ -184,5 +198,60 @@ public sealed class NotificationsControllerTests : IDisposable
         Assert.Equal(204, Status(await Controller(_mario).Unsubscribe(new UnsubscribeRequest { Endpoint = request.Endpoint })));
         await Announce(_mario);
         Assert.Single(_transport.Sent);
+    }
+
+    [Fact]
+    public async Task Get_ReturnsFcmAvailableReflectingTransport()
+    {
+        _fcm.IsConfigured = false;
+        Assert.False((await Controller(_mario).Get(CancellationToken.None)).Value!.FcmAvailable);
+
+        _fcm.IsConfigured = true;
+        Assert.True((await Controller(_mario).Get(CancellationToken.None)).Value!.FcmAvailable);
+    }
+
+    [Fact]
+    public async Task SubscribeFcm_StoresDeviceIdFromAuth()
+    {
+        Assert.Equal(204, Status(await Controller(_mario, "dev-fcm-1").SubscribeFcm(new FcmSubscribeRequest { Token = "tok-mario", Language = "it" })));
+
+        await Announce(_mario);
+        Assert.Empty(_fcm.Sent);
+
+        _devices.Allow(_mario.Id, "dev-fcm-1");
+        Assert.Equal(204, Status(await Controller(_mario, "dev-fcm-1").SubscribeFcm(new FcmSubscribeRequest { Token = "tok-mario", Language = "it" })));
+        await Announce(_mario);
+        var sent = Assert.Single(_fcm.Sent);
+        Assert.Equal("tok-mario", sent.Token);
+        Assert.Equal("Ciao", sent.Body);
+    }
+
+    [Fact]
+    public async Task SubscribeFcm_NullBodyBlankTokenOrUnconfigured_400()
+    {
+        Assert.Equal(400, Status(await Controller(_mario).SubscribeFcm(null)));
+        Assert.Equal(400, Status(await Controller(_mario).SubscribeFcm(new FcmSubscribeRequest { Token = "   " })));
+
+        _fcm.IsConfigured = false;
+        Assert.Equal(400, Status(await Controller(_mario).SubscribeFcm(new FcmSubscribeRequest { Token = "tok-valid" })));
+    }
+
+    [Fact]
+    public async Task UnsubscribeFcm_OnlyCallersAndHandlesMissingToken()
+    {
+        Assert.Equal(204, Status(await Controller(_mario).UnsubscribeFcm(null)));
+        Assert.Equal(204, Status(await Controller(_mario).UnsubscribeFcm(new FcmUnsubscribeRequest { Token = null })));
+
+        Assert.Equal(204, Status(await Controller(_mario, "dev-m").SubscribeFcm(new FcmSubscribeRequest { Token = "tok-mario", Language = "it" })));
+        _devices.Allow(_mario.Id, "dev-m");
+
+        // Another user cannot remove Mario's FCM subscription.
+        Assert.Equal(204, Status(await Controller(_admin).UnsubscribeFcm(new FcmUnsubscribeRequest { Token = "tok-mario" })));
+        await Announce(_mario);
+        Assert.Single(_fcm.Sent);
+
+        Assert.Equal(204, Status(await Controller(_mario).UnsubscribeFcm(new FcmUnsubscribeRequest { Token = "tok-mario" })));
+        await Announce(_mario);
+        Assert.Single(_fcm.Sent);
     }
 }

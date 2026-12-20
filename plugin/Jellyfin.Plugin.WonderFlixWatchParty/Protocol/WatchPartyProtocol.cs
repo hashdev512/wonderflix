@@ -25,7 +25,10 @@ public static class WatchPartyProtocol
     /// protocollo resta 1: le app 0.5.x accettano solo quello.
     /// </summary>
     public static readonly IReadOnlyList<string> Features =
-        ["friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", AccountAdminLinkFeature, MatchMemberInvitesFeature, WatchHistoryFeature, InvitesFeature];
+        ["friends", "parties", "inbox", "queue", "collections", "avatars", "account", "home", "recommendations", "friendsActivity", "match", "ratings", "reports", "push", AccountAdminLinkFeature, MatchMemberInvitesFeature, WatchHistoryFeature, InvitesFeature, FcmPushFeature];
+
+    /// <summary>Notifiche push Android via Firebase Cloud Messaging: sempre presente.</summary>
+    public const string FcmPushFeature = "fcmPush";
 
     /// <summary>Inviti e scadenza degli account: sempre presente.</summary>
     public const string InvitesFeature = "invites";

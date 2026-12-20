@@ -7,10 +7,11 @@ public sealed record NotificationTypeDto(
     [property: JsonPropertyName("Type")] string Type,
     [property: JsonPropertyName("Enabled")] bool Enabled);
 
-/// <summary>Risposta di GET Notifications: la chiave VAPID e i tipi che chi chiama può ricevere, in ordine.</summary>
+/// <summary>Risposta di GET Notifications: la chiave VAPID, i tipi che chi chiama può ricevere in ordine e se FCM è attivo.</summary>
 public sealed record NotificationsResponse(
     [property: JsonPropertyName("VapidPublicKey")] string VapidPublicKey,
-    [property: JsonPropertyName("Types")] IReadOnlyList<NotificationTypeDto> Types);
+    [property: JsonPropertyName("Types")] IReadOnlyList<NotificationTypeDto> Types,
+    [property: JsonPropertyName("FcmAvailable")] bool FcmAvailable = false);
 
 /// <summary>Corpo di POST Notifications/Subscriptions: l'iscrizione del browser (PushSubscription.toJSON) e la lingua.</summary>
 public sealed class SubscribeRequest
@@ -40,4 +41,21 @@ public sealed class UnsubscribeRequest
 {
     [JsonPropertyName("Endpoint")]
     public string? Endpoint { get; set; }
+}
+
+/// <summary>Corpo di POST Notifications/FcmSubscriptions: il token FCM del dispositivo Android e la lingua.</summary>
+public sealed class FcmSubscribeRequest
+{
+    [JsonPropertyName("Token")]
+    public string? Token { get; set; }
+
+    [JsonPropertyName("Language")]
+    public string? Language { get; set; }
+}
+
+/// <summary>Corpo di DELETE Notifications/FcmSubscriptions.</summary>
+public sealed class FcmUnsubscribeRequest
+{
+    [JsonPropertyName("Token")]
+    public string? Token { get; set; }
 }

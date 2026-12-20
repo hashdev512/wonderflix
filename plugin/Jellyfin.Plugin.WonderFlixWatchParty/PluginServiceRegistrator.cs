@@ -166,6 +166,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             provider.GetRequiredService<ILogger<NotificationStore>>()));
         serviceCollection.AddSingleton(_ => new VapidKeyProvider(
             () => Plugin.Instance?.Configuration, () => Plugin.Instance?.SaveConfiguration()));
+        // Push Android (Firebase FCM HTTP v1): nessun redirect e nessun log automatico del client HTTP.
+        FcmPushTransport.AddHttpClient(serviceCollection);
+        serviceCollection.AddSingleton(provider => new FcmTokenProvider(
+            () => Plugin.Instance?.Configuration,
+            provider.GetRequiredService<IHttpClientFactory>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<FcmTokenProvider>>()));
+        serviceCollection.AddSingleton<IFcmPushTransport, FcmPushTransport>();
         serviceCollection.AddSingleton<PushService>();
         serviceCollection.AddSingleton<IInboxPush>(provider => provider.GetRequiredService<PushService>());
         // Trailer dentro l'app: yt-dlp pesa circa 35 MB, il limite di 100 s del client non basta su una linea lenta.

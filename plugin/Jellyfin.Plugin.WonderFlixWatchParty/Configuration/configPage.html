@@ -321,6 +321,25 @@
                         <div id="WonderFlixInvitesResult" class="fieldDescription" aria-live="polite"></div>
                     </div>
                 </form>
+                <form id="WonderFlixFcmForm">
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Android Push Notifications (Firebase FCM)</h3>
+                        <div class="fieldDescription">
+                            Paste the Firebase service account JSON key to enable push notifications on the Android mobile app.
+                            Firebase Console → Project Settings → Service accounts → Generate new private key.
+                            Leave empty to turn Android FCM push notifications off.
+                        </div>
+                        <div class="inputContainer">
+                            <textarea is="emby-textarea" id="WonderFlixFcmServiceAccountJson" class="emby-textarea" rows="8" label="Firebase service account JSON" autocomplete="off" spellcheck="false"></textarea>
+                            <div class="fieldDescription">Stored in Jellyfin's plugin configuration (admin-only). The private key is never shown in status messages.</div>
+                        </div>
+                        <div id="WonderFlixFcmValidation" class="fieldDescription" aria-live="polite"></div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                        <div id="WonderFlixFcmResult" class="fieldDescription" aria-live="polite"></div>
+                    </div>
+                </form>
             </div>
         </div>
         <script type="text/javascript">
@@ -1021,6 +1040,100 @@
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         invitesResult.textContent = 'Settings not saved.';
+                    });
+                    return false;
+                });
+
+                // Push Android (Firebase FCM): convalida lato client senza mostrare la private_key; Salva solo dopo aver letto la configurazione.
+                var fcmJson = page.querySelector('#WonderFlixFcmServiceAccountJson');
+                var fcmValidation = page.querySelector('#WonderFlixFcmValidation');
+                var fcmResult = page.querySelector('#WonderFlixFcmResult');
+                var fcmLoaded = false;
+
+                function validateFcmJson(raw) {
+                    if (!raw) {
+                        return { ok: true, empty: true, message: 'Not configured (Android FCM push notifications are off).' };
+                    }
+
+                    var parsed;
+                    try {
+                        parsed = JSON.parse(raw);
+                    } catch (e) {
+                        return { ok: false, message: 'Invalid JSON.' };
+                    }
+
+                    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                        return { ok: false, message: 'JSON must be a service account object.' };
+                    }
+
+                    if (typeof parsed.project_id !== 'string' || !/^[a-z0-9-]+$/.test(parsed.project_id)) {
+                        return { ok: false, message: 'Missing or invalid project_id (lowercase letters, digits, hyphens).' };
+                    }
+
+                    if (typeof parsed.client_email !== 'string' || !parsed.client_email.trim()) {
+                        return { ok: false, message: 'Missing client_email.' };
+                    }
+
+                    if (typeof parsed.private_key !== 'string' || parsed.private_key.indexOf('PRIVATE KEY-----') === -1) {
+                        return { ok: false, message: 'Missing or invalid private_key.' };
+                    }
+
+                    return {
+                        ok: true,
+                        empty: false,
+                        message: 'Valid service account — project_id: ' + parsed.project_id + ', client_email: ' + parsed.client_email.trim() + '.'
+                    };
+                }
+
+                function updateFcmValidation() {
+                    fcmValidation.textContent = validateFcmJson(fcmJson.value.trim()).message;
+                }
+
+                function loadFcm() {
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        fcmJson.value = config.FcmServiceAccountJson || '';
+                        fcmLoaded = true;
+                        updateFcmValidation();
+                        if (fcmResult.textContent === notLoadedMessage) {
+                            fcmResult.textContent = '';
+                        }
+                    }, function () {
+                        fcmLoaded = false;
+                        fcmValidation.textContent = '';
+                        fcmResult.textContent = notLoadedMessage;
+                    });
+                }
+
+                page.addEventListener('pageshow', loadFcm);
+                loadFcm();
+                fcmJson.addEventListener('input', updateFcmValidation);
+
+                page.querySelector('#WonderFlixFcmForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    fcmResult.textContent = '';
+                    if (!fcmLoaded) {
+                        fcmResult.textContent = notLoadedMessage;
+                        return false;
+                    }
+
+                    var raw = fcmJson.value.trim();
+                    var check = validateFcmJson(raw);
+                    fcmValidation.textContent = check.message;
+                    if (!check.ok) {
+                        fcmResult.textContent = 'Settings not saved: fix the service account JSON first.';
+                        return false;
+                    }
+
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.FcmServiceAccountJson = raw;
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(function (saved) {
+                        Dashboard.processPluginConfigurationUpdateResult(saved);
+                        loadFcm();
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        fcmResult.textContent = 'Settings not saved.';
                     });
                     return false;
                 });

@@ -196,6 +196,13 @@ public class ServiceRegistrationTests
         Assert.NotNull(ActivatorUtilities.CreateInstance<Api.InvitesPublicController>(provider));
         Assert.NotNull(ActivatorUtilities.CreateInstance<Api.InvitesAdminController>(provider));
 
+        // Notifiche push Android (FCM).
+        Assert.Same(provider.GetRequiredService<Push.FcmTokenProvider>(), provider.GetRequiredService<Push.FcmTokenProvider>());
+        var fcmTransport = provider.GetRequiredService<Push.IFcmPushTransport>();
+        Assert.IsType<Push.FcmPushTransport>(fcmTransport);
+        Assert.Same(fcmTransport, provider.GetRequiredService<Push.IFcmPushTransport>());
+        Assert.NotNull(ActivatorUtilities.CreateInstance<Api.NotificationsController>(provider));
+
         // Il promemoria dei contatti, oltre ai due di prima.
         // I consigli (spec N), oltre ai tre di prima.
         // L'attività degli amici (spec O), oltre ai quattro di prima.
