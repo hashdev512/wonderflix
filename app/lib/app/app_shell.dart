@@ -24,6 +24,7 @@ import '../features/profiles/profile_switch.dart';
 import '../features/ratings/rate_panel.dart';
 import '../features/recommendations/recommend_panel.dart';
 import '../features/requests/requests_providers.dart';
+import '../features/settings/device_push_controller.dart';
 import '../features/watch_party/watch_party_button.dart';
 import '../features/watch_party/watch_party_invites.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -115,6 +116,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.watch(serverEventsBindingProvider);
     // Le voci nuove della cassetta diventano notifiche di sistema.
     ref.watch(inboxToasterProvider);
+    // Sincronizza i token FCM ruotati senza dover aprire le impostazioni.
+    ref.watch(fcmTokenSyncProvider);
     final session = ref.watch(sessionControllerProvider);
     final user = session is SessionSignedIn ? session.user : null;
     final l = AppLocalizations.of(context);

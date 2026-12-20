@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Brightness, Colors;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:local_notifier/local_notifier.dart';
@@ -13,11 +14,13 @@ import 'package:window_manager/window_manager.dart';
 import '../core/jellyfin/android_tv_profile.dart';
 import '../core/logging/app_log.dart';
 import '../core/logging/rotating_file_sink.dart';
+import '../core/media_session/android_media_session.dart';
 import '../core/media_session/media_session.dart';
 import '../core/media_session/mpris_media_session.dart';
 import '../core/media_session/smtc_media_session.dart';
 import '../core/platform/host_platform.dart';
 import '../core/platform/platform_info.dart';
+import '../core/push/notification_taps.dart';
 import '../core/storage/secret_service.dart';
 import '../core/storage/secret_service_dbus.dart';
 import '../core/system/desktop_entry.dart';
@@ -35,6 +38,12 @@ DecoderCaps? _decoderCaps;
 /// il bus di sessione non c'è.
 MprisMediaSession? _mpris;
 
+/// Pannello media nativo di Android mobile, creato in `initPlatform`.
+AndroidMediaSession? _androidMediaSession;
+
+/// Eventuale rotta della notifica che ha avviato Android mobile a freddo.
+String? _initialNotificationRoute;
+
 /// Nome del dispositivo scelto sulla TV; `null` altrove o se non leggibile.
 String? _tvDeviceName;
 
@@ -47,7 +56,7 @@ String tvDeviceNameFrom(String? settingsName, String model) {
 }
 
 /// Restituisce `true` se il pannello media di sistema è pronto (SMTC su
-/// Windows, MPRIS su Linux).
+/// Windows, MPRIS su Linux, Media3 su Android mobile).
 Future<bool> initPlatform(SharedPreferences prefs) async {
   // Android (mobile e TV): niente libmpv, finestra, notifiche desktop né SMTC
   // (il player usa Media3); si leggono i decoder per il profilo del dispositivo.
@@ -74,6 +83,20 @@ Future<bool> initPlatform(SharedPreferences prefs) async {
     } on Object catch (e) {
       // Si resta sul nome di rete (`hostName()`).
       _log.warning('nome del dispositivo non leggibile: $e');
+    }
+    if (!isAndroidTv) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+      );
+      _initialNotificationRoute = await consumeInitialNotificationRoute();
+      _androidMediaSession = AndroidMediaSession();
+      return true;
     }
     return false;
   }
@@ -154,10 +177,14 @@ List<Override> platformOverrides({required bool mediaSessionReady}) => [
   if (_decoderCaps != null) decoderCapsProvider.overrideWithValue(_decoderCaps),
   if (mediaSessionReady)
     systemMediaSessionProvider.overrideWith((ref) {
-      final MediaSession session = _mpris ?? SmtcMediaSession();
+      final MediaSession session =
+          _androidMediaSession ?? _mpris ?? SmtcMediaSession();
       ref.onDispose(() => unawaited(session.dispose()));
       return session;
     }),
+  if (_initialNotificationRoute != null)
+    initialNotificationRouteProvider
+        .overrideWithValue(_initialNotificationRoute),
   if (!isAndroid) discordSessionProvider.overrideWith(createDiscordPresence),
 ];
 

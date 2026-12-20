@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/jellyfin/item_models.dart';
 import '../core/platform/platform_info.dart';
 import '../core/platform/tv_provider.dart';
+import '../core/push/notification_taps.dart';
 import '../core/trailers/trailers_api.dart';
 import '../features/admin/admin_navigation.dart';
 import '../features/admin/admin_screen.dart';
@@ -166,8 +167,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   final session = ValueNotifier<SessionState>(ref.read(sessionControllerProvider));
   ref.listen(sessionControllerProvider, (_, next) => session.value = next);
 
+  final initialRoute = ref.read(initialNotificationRouteProvider);
   final router = GoRouter(
-    initialLocation: '/splash',
+    initialLocation: initialRoute ?? '/splash',
     refreshListenable: session,
     redirect: (context, state) =>
         sessionRedirect(session.value, state.uri.toString()) ??

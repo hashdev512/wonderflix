@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/platform/host_platform.dart';
 import '../core/platform/tv_provider.dart';
+import '../core/push/notification_taps.dart';
 import '../features/auth/session_controller.dart';
 import '../features/settings/appearance_settings.dart';
 import '../features/settings/locale_controller.dart';
@@ -16,7 +18,12 @@ import '../ui/tv_focusable.dart';
 import 'motion.dart';
 import 'platform_startup.dart';
 import 'router.dart';
+import 'shell_panels.dart';
 import 'theme.dart';
+
+/// Flusso di rotte dal tocco sulle notifiche ad app aperta; sostituibile nei test.
+final notificationTapStreamProvider =
+    Provider<Stream<String>>((ref) => notificationTapStream());
 
 class WonderflixApp extends ConsumerStatefulWidget {
   const WonderflixApp({super.key});
@@ -27,6 +34,8 @@ class WonderflixApp extends ConsumerStatefulWidget {
 
 class _WonderflixAppState extends ConsumerState<WonderflixApp> {
   late final VoidCallback _stopWatchingFocus;
+  StreamSubscription<String>? _notificationTaps;
+  String? _pendingTapRoute;
 
   @override
   void initState() {
@@ -38,16 +47,65 @@ class _WonderflixAppState extends ConsumerState<WonderflixApp> {
     // piano: un cambio nelle impostazioni di Windows vale senza riavviare.
     _stopWatchingFocus = watchWindowFocus(
         () => ref.read(systemAnimationsProvider.notifier).refresh());
+    if (ref.read(hostPlatformProvider) == HostPlatform.android) {
+      _notificationTaps = ref
+          .read(notificationTapStreamProvider)
+          .listen(_onNotificationTap);
+    }
   }
 
   @override
   void dispose() {
+    unawaited(_notificationTaps?.cancel());
     _stopWatchingFocus();
     super.dispose();
   }
 
+  void _onNotificationTap(String route) {
+    if (!mounted || ref.read(updateBlockedProvider)) return;
+    switch (ref.read(sessionControllerProvider)) {
+      case SessionSignedIn():
+        _pendingTapRoute = null;
+        _navigateToTap(route);
+      case SessionStarting():
+        _pendingTapRoute = route;
+      case SessionSignedOut():
+      case SessionChoosingProfile():
+      case SessionUnreachable():
+        _pendingTapRoute = null;
+    }
+  }
+
+  void _navigateToTap(String route) {
+    if (!mounted || ref.read(updateBlockedProvider)) return;
+    if (ref.exists(shellPanelProvider)) {
+      ref.read(shellPanelProvider.notifier).close();
+    }
+    ref.read(routerProvider).go(route);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<SessionState>(sessionControllerProvider, (_, next) {
+      switch (next) {
+        case SessionSignedIn():
+          final pending = _pendingTapRoute;
+          if (pending == null) return;
+          _pendingTapRoute = null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            if (ref.read(sessionControllerProvider) is SessionSignedIn) {
+              _navigateToTap(pending);
+            }
+          });
+        case SessionStarting():
+          break;
+        case SessionSignedOut():
+        case SessionChoosingProfile():
+        case SessionUnreachable():
+          _pendingTapRoute = null;
+      }
+    });
     // Il watch party apre il player quando il gruppo sceglie cosa guardare.
     ref.watch(watchPartyRoutingProvider);
     final motion = WfMotion(ref.watch(motionLevelProvider));
