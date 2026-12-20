@@ -236,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 style: const TextStyle(color: WfColors.creamMuted),
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: _EntryButtons(
                   onTonight: _openTonight,
                   onMatch: _openMatch,
@@ -494,9 +494,25 @@ class _TonightCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = FormFactor.of(context).compact ? 16.0 : 32.0;
+    final form = FormFactor.of(context);
+    if (form.compact) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppLocalizations.of(context).homeUndecided,
+              style: const TextStyle(color: WfColors.creamMuted, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            _EntryButtons(onTonight: onTonight, onMatch: onMatch),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, 16, side, 0),
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
       child: Align(
         alignment: Alignment.centerRight,
         child: Wrap(
@@ -518,21 +534,37 @@ class _TonightCorner extends StatelessWidget {
 }
 
 /// "Match" e "Cosa guardo stasera?" uno accanto all'altro (spec P §7.2).
-class _EntryButtons extends StatelessWidget {
+class _EntryButtons extends ConsumerWidget {
   const _EntryButtons({required this.onTonight, required this.onMatch});
 
   final VoidCallback onTonight;
   final VoidCallback onMatch;
 
   @override
-  // Wrap: in una finestra stretta il secondo va a capo invece di sbordare.
-  Widget build(BuildContext context) => Wrap(
-    spacing: 12,
-    runSpacing: 12,
-    children: [
-      // Match è fuori dalla TV.
-      if (!FormFactor.of(context).tv) MatchButton(onPressed: onMatch),
-      TonightButton(onPressed: onTonight),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final form = FormFactor.of(context);
+    if (form.compact && !form.tv) {
+      final showMatch = ref.watch(matchEntryProvider);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showMatch) ...[
+            MatchButton(onPressed: onMatch, dense: true),
+            const SizedBox(width: 8),
+          ],
+          Flexible(child: TonightButton(onPressed: onTonight, dense: true)),
+        ],
+      );
+    }
+    // Wrap: in una finestra stretta il secondo va a capo invece di sbordare.
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        // Match è fuori dalla TV.
+        if (!form.tv) MatchButton(onPressed: onMatch),
+        TonightButton(onPressed: onTonight),
+      ],
+    );
+  }
 }

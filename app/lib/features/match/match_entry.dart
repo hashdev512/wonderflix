@@ -30,12 +30,20 @@ final matchEntryProvider = Provider<bool>((ref) {
 /// "Match" in Home, accanto a "Cosa guardo stasera?" (spec P §7.2). Come
 /// `TonightButton` non agisce da solo: [onPressed] è di chi lo mette.
 class MatchButton extends ConsumerWidget {
-  const MatchButton({super.key, required this.onPressed, this.small = false});
+  const MatchButton({
+    super.key,
+    required this.onPressed,
+    this.small = false,
+    this.dense = false,
+  });
 
   final VoidCallback onPressed;
 
   /// Piccolo, per l'intestazione di Stasera.
   final bool small;
+
+  /// Compatto con ellissi per le righe strette (telefono).
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,6 +53,7 @@ class MatchButton extends ConsumerWidget {
       label: AppLocalizations.of(context).matchButton,
       icon: LucideIcons.heartHandshake,
       small: small,
+      dense: dense,
       onPressed: onPressed,
     );
   }

@@ -82,22 +82,38 @@ class TonightRow extends ConsumerWidget {
       topSpacing: 28,
       trailing: form.tv
           ? null
+          : form.compact
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (ref.watch(matchEntryProvider)) ...[
+                  MatchButton(onPressed: onMatch, small: true, dense: true),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: TonightButton(
+                    onPressed: onTonight,
+                    small: true,
+                    dense: true,
+                  ),
+                ),
+              ],
+            )
           : Wrap(
               spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (!form.compact)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Text(
-                      l.homeUndecided,
-                      style: const TextStyle(
-                        color: WfColors.creamMuted,
-                        fontSize: 13,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    l.homeUndecided,
+                    style: const TextStyle(
+                      color: WfColors.creamMuted,
+                      fontSize: 13,
                     ),
                   ),
+                ),
                 MatchButton(onPressed: onMatch, small: true),
                 TonightButton(onPressed: onTonight, small: true),
               ],

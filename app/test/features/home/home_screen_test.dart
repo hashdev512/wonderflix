@@ -750,4 +750,75 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('scheda m9'), findsOneWidget);
   });
+
+  for (final size in const [Size(411, 915), Size(360, 800)]) {
+    testWidgets(
+      'su telefono ${size.width.toInt()}x${size.height.toInt()} senza Stasera '
+      'Match e dado restano affiancati su una riga',
+      (tester) async {
+        library.onItems = (query, start, limit) =>
+            pageOf([testItem(id: 'm1', name: 'Dune')]);
+        await pumpApp(
+          tester,
+          const HomeScreen(),
+          surfaceSize: size,
+          overrides: [
+            ...homeOverrides(library: library, home: home, prefs: prefs),
+            matchEntryProvider.overrideWithValue(true),
+          ],
+        );
+        await settle(tester);
+        final match = find.byKey(const Key('match-button'));
+        final tonight = find.byKey(const Key('tonight-button'));
+        expect(match, findsOneWidget);
+        expect(tonight, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(
+          (tester.getCenter(match).dy - tester.getCenter(tonight).dy).abs(),
+          lessThanOrEqualTo(1.0),
+        );
+        expect(
+          tester.getTopRight(match).dx,
+          lessThan(tester.getTopLeft(tonight).dx),
+        );
+      },
+    );
+
+    testWidgets(
+      'su telefono ${size.width.toInt()}x${size.height.toInt()} in Stasera '
+      'Match e dado restano affiancati su una riga',
+      (tester) async {
+        library
+          ..resumeItems = [
+            testItem(id: 'r1', name: 'Oppenheimer', playedPercentage: 30),
+          ]
+          ..onItems = (query, start, limit) =>
+              pageOf([testItem(id: 'm1', name: 'Dune')]);
+        await pumpApp(
+          tester,
+          const HomeScreen(),
+          surfaceSize: size,
+          overrides: [
+            ...homeOverrides(library: library, home: home, prefs: prefs),
+            matchEntryProvider.overrideWithValue(true),
+          ],
+        );
+        await settle(tester);
+        expect(find.text('Stasera'), findsOneWidget);
+        final match = find.byKey(const Key('match-button'));
+        final tonight = find.byKey(const Key('tonight-button'));
+        expect(match, findsOneWidget);
+        expect(tonight, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(
+          (tester.getCenter(match).dy - tester.getCenter(tonight).dy).abs(),
+          lessThanOrEqualTo(1.0),
+        );
+        expect(
+          tester.getTopRight(match).dx,
+          lessThan(tester.getTopLeft(tonight).dx),
+        );
+      },
+    );
+  }
 }

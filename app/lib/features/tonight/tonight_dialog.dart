@@ -102,6 +102,7 @@ class TonightButton extends StatelessWidget {
     required this.onPressed,
     this.short = false,
     this.small = false,
+    this.dense = false,
   });
 
   final VoidCallback onPressed;
@@ -113,6 +114,9 @@ class TonightButton extends StatelessWidget {
   /// Piccolo, per l'intestazione di Stasera.
   final bool small;
 
+  /// Compatto con ellissi per le righe strette (telefono).
+  final bool dense;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -121,6 +125,7 @@ class TonightButton extends StatelessWidget {
       label: short ? l.tonightButtonShort : l.tonightButton,
       icon: LucideIcons.dices,
       small: small,
+      dense: dense,
       onPressed: onPressed,
     );
   }
