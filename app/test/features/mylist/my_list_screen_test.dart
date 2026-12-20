@@ -691,8 +691,29 @@ void main() {
       apiWith([
         testItem(id: 'done', name: 'Visto', favorite: true, played: true),
       ]),
+      size: const Size(411, 915),
     );
     expect(find.byType(MyListBandAction), findsNothing);
     expect(find.byType(MyListTools), findsOneWidget);
+  });
+
+  testWidgets('telefono 360 px: testata Visti con 6 titoli senza overflow', (
+    tester,
+  ) async {
+    await pumpList(
+      tester,
+      apiWith([
+        for (var i = 0; i < 6; i++)
+          testItem(
+            id: 'w$i',
+            name: 'Visto $i',
+            favorite: true,
+            played: true,
+          ),
+      ]),
+      size: const Size(360, 800),
+    );
+    expect(find.text('Togli i visti dalla lista'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -318,6 +318,7 @@ class _WatchedHeader extends ConsumerWidget {
     );
     final header = Wrap(
       spacing: 16,
+      runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         toggle,
@@ -345,14 +346,21 @@ class _WatchedHeader extends ConsumerWidget {
       ],
     );
     if (removable.isEmpty) return header;
+    final remove = TextButton.icon(
+      onPressed: () => unawaited(_removeWatched(context, ref)),
+      icon: const Icon(LucideIcons.heartOff, size: 16),
+      label: Text(l.myListRemoveWatched),
+    );
+    if (FormFactor.of(context).compact && !tv) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [header, remove],
+      );
+    }
     return Row(
       children: [
         Expanded(child: header),
-        TextButton.icon(
-          onPressed: () => unawaited(_removeWatched(context, ref)),
-          icon: const Icon(LucideIcons.heartOff, size: 16),
-          label: Text(l.myListRemoveWatched),
-        ),
+        remove,
       ],
     );
   }
