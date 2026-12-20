@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../app/providers.dart';
 import '../../app/motion.dart';
 import '../../app/theme.dart';
+import '../../core/platform/host_platform.dart';
 import '../../core/trailers/trailers_api.dart';
 import '../../core/video/video_engine.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -25,6 +26,7 @@ import '../player/player_pill.dart';
 import '../player/player_providers.dart';
 import '../player/player_time.dart';
 import '../player/player_volume.dart';
+import '../player/player_window.dart';
 import '../player/seek_bar.dart';
 import 'trailer_controller.dart';
 
@@ -52,12 +54,14 @@ class TrailerScreen extends ConsumerStatefulWidget {
 
 class _TrailerScreenState extends ConsumerState<TrailerScreen> {
   late final TrailerController _controller;
+  late final PlayerWindow _window;
   final _focusNode = FocusNode(debugLabel: 'trailer');
 
   /// Solo per il riscontro dei tasti (pastiglia): il resto resta qui.
   final _chrome = PlayerChromeController();
   final _subscriptions = <StreamSubscription<Object?>>[];
   VideoEngine? _engine;
+  bool _fullscreen = false;
   bool _openFailed = false;
   bool _playing = false;
   bool _blocked = false;
@@ -69,10 +73,25 @@ class _TrailerScreenState extends ConsumerState<TrailerScreen> {
   @override
   void initState() {
     super.initState();
+    _window = ref.read(playerWindowProvider);
     _controller =
         TrailerController(ref.read(trailersApiProvider), widget.subject)
           ..addListener(_onPhase)
           ..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !_leaving &&
+          FormFactor.of(context).phone &&
+          _window.supportsFullScreen) {
+        unawaited(_enterPhoneFullscreen());
+      }
+    });
+  }
+
+  Future<void> _enterPhoneFullscreen() async {
+    _fullscreen = true;
+    await _window.setFullScreen(true);
+    if (mounted && !_leaving) await _window.lockLandscape();
   }
 
   @override
@@ -84,6 +103,11 @@ class _TrailerScreenState extends ConsumerState<TrailerScreen> {
       unawaited(s.cancel());
     }
     unawaited(_engine?.dispose());
+    if (_fullscreen) {
+      _fullscreen = false;
+      unawaited(_window.setFullScreen(false));
+      unawaited(_window.unlockOrientation());
+    }
     _focusNode.dispose();
     super.dispose();
   }
@@ -273,10 +297,17 @@ class _TrailerScreenState extends ConsumerState<TrailerScreen> {
     // Sulla TV i tasti fanno tutto: nessun pulsante prende il focus.
     Widget focusable(Widget child) => tv ? ExcludeFocus(child: child) : child;
 
-    return Focus(
-      focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _onKey,
+    final interceptBack = tv || ref.watch(hostPlatformProvider).isAndroid;
+
+    return PopScope(
+      canPop: !interceptBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _onKey,
       child: MouseRegion(
         cursor: controls ? MouseCursor.defer : SystemMouseCursors.none,
         onHover: (_) => _showControls(),
@@ -433,6 +464,7 @@ class _TrailerScreenState extends ConsumerState<TrailerScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

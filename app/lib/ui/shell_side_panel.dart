@@ -2,14 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/motion.dart';
+import '../core/platform/host_platform.dart';
+import '../features/update/update_gate.dart';
+import 'form_factor.dart';
 
 /// Pannello laterale sopra la shell e la barra (spec F §8.3, spec G §7.5):
 /// entra da destra (con le animazioni ridotte solo in dissolvenza), il resto
 /// della finestra si scurisce. Esc e un clic sullo scuro lo chiudono; con un
-/// menu aperto sopra la pagina Esc è del menu.
-class ShellSidePanel extends StatefulWidget {
+/// menu aperto sopra la pagina Esc è del menu. Su Android (e TV) anche
+/// Indietro chiude il pannello prima del navigatore sottostante.
+class ShellSidePanel extends ConsumerStatefulWidget {
   const ShellSidePanel({
     super.key,
     required this.open,
@@ -39,11 +44,11 @@ class ShellSidePanel extends StatefulWidget {
   final bool Function()? onEscape;
 
   @override
-  State<ShellSidePanel> createState() => _ShellSidePanelState();
+  ConsumerState<ShellSidePanel> createState() => _ShellSidePanelState();
 }
 
-class _ShellSidePanelState extends State<ShellSidePanel>
-    with SingleTickerProviderStateMixin {
+class _ShellSidePanelState extends ConsumerState<ShellSidePanel>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: WfMotion.medium,
@@ -55,6 +60,10 @@ class _ShellSidePanelState extends State<ShellSidePanel>
     curve: WfMotion.emphasized,
     reverseCurve: WfMotion.accelerateReverse,
   );
+  BackButtonDispatcher? _parentBackDispatcher;
+  ChildBackButtonDispatcher? _backDispatcher;
+  bool _observingRoute = false;
+  bool _tv = false;
 
   @override
   void initState() {
@@ -66,6 +75,33 @@ class _ShellSidePanelState extends State<ShellSidePanel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _controller.duration = WfMotion.of(context).duration(WfMotion.medium);
+    _tv = FormFactor.of(context).tv;
+    _syncBackHandler();
+  }
+
+  void _syncBackHandler() {
+    final rootDispatcher = Router.maybeOf(context)?.backButtonDispatcher;
+    if (rootDispatcher != null) {
+      if (_observingRoute) {
+        WidgetsBinding.instance.removeObserver(this);
+        _observingRoute = false;
+      }
+      if (!identical(rootDispatcher, _parentBackDispatcher)) {
+        _backDispatcher?.removeCallback(_onBackButton);
+        _parentBackDispatcher = rootDispatcher;
+        _backDispatcher = rootDispatcher.createChildBackButtonDispatcher()
+          ..addCallback(_onBackButton);
+        if (widget.open) _backDispatcher!.takePriority();
+      }
+    } else {
+      _backDispatcher?.removeCallback(_onBackButton);
+      _backDispatcher = null;
+      _parentBackDispatcher = null;
+      if (!_observingRoute) {
+        WidgetsBinding.instance.addObserver(this);
+        _observingRoute = true;
+      }
+    }
   }
 
   @override
@@ -73,6 +109,7 @@ class _ShellSidePanelState extends State<ShellSidePanel>
     super.didUpdateWidget(oldWidget);
     if (widget.open == oldWidget.open) return;
     if (widget.open) {
+      _backDispatcher?.takePriority();
       _controller.forward();
     } else {
       _controller.reverse();
@@ -81,11 +118,36 @@ class _ShellSidePanelState extends State<ShellSidePanel>
 
   @override
   void dispose() {
+    _backDispatcher?.removeCallback(_onBackButton);
+    _backDispatcher = null;
+    _parentBackDispatcher = null;
+    if (_observingRoute) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observingRoute = false;
+    }
     HardwareKeyboard.instance.removeHandler(_onKey);
     // Prima la curva (si stacca dal controller), poi il controller.
     _progress.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() => _onBackButton();
+
+  /// Indietro di sistema su Android/TV: chiude il pannello prima che il
+  /// navigatore di GoRouter faccia pop della pagina sotto di lui.
+  Future<bool> _onBackButton() async {
+    if (!mounted ||
+        !widget.open ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return false;
+    }
+    final active = _tv || ref.read(hostPlatformProvider).isAndroid;
+    if (!active) return false;
+    if (ref.read(updateBlockedProvider)) return false;
+    widget.onClose();
+    return true;
   }
 
   /// Esc chiude il pannello; `BackNavigationHandler` intanto non torna

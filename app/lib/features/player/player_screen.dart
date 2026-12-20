@@ -15,6 +15,7 @@ import '../../core/jellyfin/item_models.dart';
 import '../../core/jellyfin/json_fields.dart';
 import '../../core/media_session/media_session.dart';
 import '../../core/party_channel/party_channel_models.dart';
+import '../../core/platform/host_platform.dart';
 import '../../core/social/rating_models.dart';
 import '../../core/syncplay/syncplay_models.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -800,8 +801,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Future<void> _toggleFullscreen() async {
     if (!_window.supportsFullScreen) return;
     final next = !_fullscreen;
+    final phone = FormFactor.of(context).phone;
     setState(() => _fullscreen = next);
     await _window.setFullScreen(next);
+    if (!mounted || !phone) return;
+    await (next ? _window.lockLandscape() : _window.unlockOrientation());
   }
 
   void _exit() {
@@ -1116,6 +1120,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// dire lasciare il gruppo.
   void _escape() {
     final view = ref.read(playerControllerProvider(widget.args));
+    final androidPhone = FormFactor.of(context).phone &&
+        ref.read(hostPlatformProvider) == HostPlatform.android;
     if (_chrome.keysCard) {
       _chrome.closeKeysCard();
     } else if (_chrome.popup == PlayerPopup.rating) {
@@ -1128,7 +1134,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     } else if (FormFactor.of(context).tv &&
         (_controlsShown(view) || _chrome.pauseScreen)) {
       _chrome.hideControls();
-    } else if (_fullscreen) {
+    } else if (!androidPhone && _fullscreen) {
       unawaited(_toggleFullscreen());
     } else {
       _exit();
@@ -1810,10 +1816,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     Widget tvScope(FocusScopeNode node, Widget child) =>
         formFactor.tv ? FocusScope(node: node, child: child) : child;
 
-    // Sulla TV l'Indietro di sistema passa da Esc: chiude prima pannelli e
-    // controlli, poi esce da `_exit()`.
+    // Su Android (TV e mobile) l'Indietro di sistema passa da Esc: chiude
+    // prima pannelli e controlli, poi esce da `_exit()`.
+    final interceptBack =
+        formFactor.tv || ref.watch(hostPlatformProvider).isAndroid;
     return PopScope(
-      canPop: !formFactor.tv,
+      canPop: !interceptBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _escape();
       },

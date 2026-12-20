@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/platform/host_platform.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../ui/form_factor.dart';
 
@@ -40,11 +42,11 @@ class TvDoubleBackExit {
   }
 }
 
-/// Sulla TV, Indietro in una schermata d'ingresso (fuori dalla shell): la
-/// pagina è l'unica nel navigatore e Indietro chiuderebbe l'app subito.
-/// Fa [onBack] se c'è e dice di averlo gestito, altrimenti il doppio
-/// Indietro per uscire. Fuori dalla TV non cambia niente.
-class TvBackGuard extends StatefulWidget {
+/// Su Android (TV e mobile), Indietro in una schermata d'ingresso (fuori
+/// dalla shell): la pagina è l'unica nel navigatore e Indietro chiuderebbe
+/// l'app subito. Fa [onBack] se c'è e dice di averlo gestito, altrimenti il
+/// doppio Indietro per uscire. Altrove non cambia niente.
+class TvBackGuard extends ConsumerStatefulWidget {
   const TvBackGuard({
     super.key,
     required this.child,
@@ -61,10 +63,10 @@ class TvBackGuard extends StatefulWidget {
   final VoidCallback? onExit;
 
   @override
-  State<TvBackGuard> createState() => _TvBackGuardState();
+  ConsumerState<TvBackGuard> createState() => _TvBackGuardState();
 }
 
-class _TvBackGuardState extends State<TvBackGuard> {
+class _TvBackGuardState extends ConsumerState<TvBackGuard> {
   final _exit = TvDoubleBackExit();
 
   @override
@@ -81,7 +83,9 @@ class _TvBackGuardState extends State<TvBackGuard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!FormFactor.of(context).tv) return widget.child;
+    final active =
+        FormFactor.of(context).tv || ref.watch(hostPlatformProvider).isAndroid;
+    if (!active) return widget.child;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: _onBack,

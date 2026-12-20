@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/jellyfin/auth_models.dart';
+import '../core/platform/host_platform.dart';
 import '../features/admin/admin_navigation.dart';
 import '../features/auth/profiles_state.dart';
 import '../features/auth/session_controller.dart';
@@ -35,6 +36,7 @@ import 'back_navigation.dart';
 import 'motion.dart';
 import 'shell_bottom_bar.dart';
 import 'theme.dart';
+import 'tv_back.dart';
 
 part 'shell_header.dart';
 
@@ -71,15 +73,44 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Anche questo lo scrive la [ShellPageFrame] della pagina corrente.
   final _header = ValueNotifier<ShellHeader?>(null);
 
+  final _exit = TvDoubleBackExit();
+
+  /// Pagina dell'ultima costruzione: cambiando, la finestra del doppio
+  /// Indietro non vale più.
+  String? _location;
+
   @override
   void dispose() {
+    _exit.cancel();
     _scrolled.dispose();
     _header.dispose();
     super.dispose();
   }
 
+  void _onAndroidBack(bool didPop, Object? result) {
+    if (didPop) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+        return;
+      }
+      if (widget.location != '/home') {
+        router.go('/home');
+        return;
+      }
+    }
+    _exit.press(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.location != _location) {
+      _location = widget.location;
+      _exit.cancel();
+    }
+    final interceptBack =
+        ref.watch(hostPlatformProvider) == HostPlatform.android;
     // Tiene aperto il WebSocket degli eventi finché si è autenticati.
     ref.watch(serverEventsBindingProvider);
     // Le voci nuove della cassetta diventano notifiche di sistema.
@@ -105,7 +136,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                     10 + shellBottomBarHeight + MediaQuery.paddingOf(context).bottom),
               ),
             ),
-      child: Scaffold(
+      child: PopScope(
+        canPop: !interceptBack,
+        onPopInvokedWithResult: _onAndroidBack,
+        child: Scaffold(
       body: BackNavigationHandler(
         child: Stack(
           children: [
@@ -210,6 +244,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             const Positioned.fill(child: RatePanelHost()),
           ],
         ),
+      ),
       ),
       ),
     );
