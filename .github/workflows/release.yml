@@ -146,8 +146,8 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-  # APK della TV (armeabi-v7a + arm64-v8a), firmato con la chiave di rilascio,
-  # aggiunto alla bozza creata da `release`.
+  # APK Android (TV e mobile, armeabi-v7a + arm64-v8a), firmati con la chiave di rilascio,
+  # aggiunti alla bozza creata da `release`.
   android:
     needs: release
     runs-on: ubuntu-latest
@@ -217,28 +217,58 @@ jobs:
 
       - run: flutter pub get
       - run: flutter gen-l10n
-      - run: flutter build apk --release --dart-define-from-file=config/wonderflix.json
 
-      - name: APK e SHA-256
+      # La TV si compila prima di scrivere google-services.json (non usa Firebase).
+      - name: Build APK TV
+        run: flutter build apk --flavor tv --release --dart-define-from-file=config/wonderflix.json
+
+      - name: APK TV e SHA-256
         run: |
           name="WonderFlix-TV-${{ steps.version.outputs.version }}.apk"
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/$name"
+          cp build/app/outputs/flutter-apk/app-tv-release.apk "dist/$name"
           printf '%s  %s' "$(sha256sum "dist/$name" | cut -d' ' -f1)" "$name" > "dist/$name.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
           name: wonderflix-tv
-          path: app/dist/*
+          path: app/dist/WonderFlix-TV-*
+
+      # Mai un APK mobile di rilascio senza FCM: senza il Secret il job fallisce.
+      - name: Configurazione Firebase dai Secrets
+        env:
+          GOOGLE_SERVICES: ${{ secrets.WONDERFLIX_ANDROID_GOOGLE_SERVICES }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES" ]; then
+            echo "::error::Manca il Secret WONDERFLIX_ANDROID_GOOGLE_SERVICES (docs/RELEASING.md)"
+            exit 1
+          fi
+          mkdir -p android/app/src/mobile
+          printf '%s' "$GOOGLE_SERVICES" | base64 -d > android/app/src/mobile/google-services.json
+
+      - name: Build APK mobile
+        run: flutter build apk --flavor mobile --release --dart-define-from-file=config/wonderflix.json
+
+      - name: APK mobile e SHA-256
+        run: |
+          name="WonderFlix-Android-${{ steps.version.outputs.version }}.apk"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-mobile-release.apk "dist/$name"
+          printf '%s  %s' "$(sha256sum "dist/$name" | cut -d' ' -f1)" "$name" > "dist/$name.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wonderflix-android
+          path: app/dist/WonderFlix-Android-*
 
       - name: Nella GitHub Release (bozza)
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
-      - name: Via la chiave di firma
+      - name: Via chiave di firma e configurazione Firebase
         if: always()
-        run: rm -f android/key.properties android/wonderflix-release.jks
+        run: rm -f android/key.properties android/wonderflix-release.jks android/app/src/mobile/google-services.json
 
   # AppImage per Linux x86_64, costruita su Ubuntu 24.04 (glibc 2.39, libmpv.so.2),
   # aggiunta alla bozza creata da `release`. Spec: docs/superpowers/specs/2026-12-08-linux-desktop-design.md §8.1.
@@ -328,8 +358,8 @@ jobs:
 
   # Sito web: build wasm e copia sul server via rsync (docs/RELEASING.md, "Sito web").
   web:
-    # Il sito esce solo se le release di Windows e della TV sono riuscite
-    # (tv.apk viene dall'artefatto del job android). Il job linux non c'è: il
+    # Il sito esce solo se le release di Windows e di Android (TV e mobile) sono riuscite
+    # (tv.apk e android.apk vengono dagli artefatti del job android). Il job linux non c'è: il
     # sito non contiene l'AppImage, che sta solo nella release. Se linux
     # fallisce, il sito esce lo stesso e la bozza non si pubblica finché
     # l'AppImage non c'è (docs/RELEASING.md).
@@ -380,9 +410,16 @@ jobs:
           name: wonderflix-tv
           path: app/dist-tv
 
-      # Prima del primo rsync: con --delete un tv.apk assente sparirebbe dal sito.
-      - name: tv.apk nel sito
-        run: cp dist-tv/WonderFlix-TV-*.apk build/web/tv.apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: wonderflix-android
+          path: app/dist-android
+
+      # Prima del primo rsync: con --delete un tv.apk o android.apk assente sparirebbe dal sito.
+      - name: tv.apk e android.apk nel sito
+        run: |
+          cp dist-tv/WonderFlix-TV-*.apk build/web/tv.apk
+          cp dist-android/WonderFlix-Android-*.apk build/web/android.apk
 
       - name: Chiave di deploy
         env:

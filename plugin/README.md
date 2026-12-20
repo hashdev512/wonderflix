@@ -76,10 +76,27 @@ uscite in arrivo.
   illeggibile diventa `notifications.json.bad`. Un'iscrizione è accettata
   solo se l'endpoint è di un servizio push dei browser (Apple, Google,
   Microsoft, Mozilla); se risponde 404 o 410 si cancella. Endpoint (stessa
-  policy degli amici): `GET Notifications` (chiave pubblica e tipi
-  visibili con il loro stato), `PUT Notifications/Types/{type}`
-  (`{"Enabled":bool}`), `POST Notifications/Subscriptions` e
-  `DELETE Notifications/Subscriptions`.
+  policy degli amici): `GET Notifications` (chiave pubblica VAPID, tipi
+  visibili con il loro stato e campo booleano `"FcmAvailable"`),
+  `PUT Notifications/Types/{type}` (`{"Enabled":bool}`),
+  `POST Notifications/Subscriptions`, `DELETE Notifications/Subscriptions`,
+  `POST /WonderFlixWatchParty/Notifications/FcmSubscriptions`
+  (`{"Token","Language"}`: iscrive il dispositivo Android alle push FCM;
+  risponde 204 oppure 400 se FCM non è configurato, manca il `DeviceId` o il
+  token è vuoto/oltre 4096 caratteri) e
+  `DELETE /WonderFlixWatchParty/Notifications/FcmSubscriptions` (`{"Token"}`:
+  toglie solo l'iscrizione FCM di chi chiama; risponde sempre 204).
+  **Firebase Cloud Messaging (Android mobile):** per inviare push anche
+  all'app Android (`it.wonderflix.app`), nella pagina del plugin in
+  Dashboard → WonderFlix Watch Party (*Android Push Notifications (Firebase
+  FCM)*) incolla il JSON del service account di Firebase nel campo
+  `FcmServiceAccountJson` (*Firebase Console → Project Settings → Service
+  accounts → Generate new private key*; vuoto per disattivare FCM). Il JSON
+  resta in `Jellyfin.Plugin.WonderFlixWatchParty.xml` (solo admin, chiave
+  privata mai esposta nei messaggi di stato) e le iscrizioni FCM stanno nello
+  stesso `notifications.json` (`FcmSubscriptions`). I token rifiutati come
+  `UNREGISTERED` vengono rimossi automaticamente, e la pulizia periodica
+  toglie anche le iscrizioni FCM degli utenti eliminati da Jellyfin.
 - **Party:** l'app registra ogni gruppo con la sua modalità (pubblico, solo
   amici, privato con codice) e chiede al plugin l'elenco già filtrato
   (`GET Parties`). I party stanno in RAM e spariscono con i gruppi SyncPlay.
@@ -339,7 +356,7 @@ uscite in arrivo.
   inode di `stat` (Jellyfin vede gli stessi percorsi del seedbox).
 - **Funzioni:** `GET Info` annuncia quello che il plugin sa fare; dalla 1.5.0
   ci sono sempre anche `collections` e `avatars`, dalla 1.6.0 anche
-  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`), dalla 1.32.0 anche `matchMemberInvites` (subito dopo `accountAdminLink`), e la funzione `invites` (sempre presente); `upcomingSeries` e `upcomingMovies`
+  `account`, dalla 1.7.0 anche `home`, dalla 1.8.0 anche `recommendations`, dalla 1.9.0 anche `friendsActivity`, dalla 1.10.0 anche `match`, dalla 1.11.0 anche `ratings`, dalla 1.12.0 anche `reports`, dalla 1.14.0 anche `downloads` (con almeno uno tra Sonarr e Radarr), dalla 1.16.0 anche `space` (subito dopo `downloads`, con le stesse condizioni), dalla 1.17.0 anche `push`, dalla 1.24.0 anche `accountAdminLink` (subito dopo `push`), dalla 1.32.0 anche `matchMemberInvites` (subito dopo `accountAdminLink`), e le funzioni `invites` e `fcmPush` (sempre presenti); `upcomingSeries` e `upcomingMovies`
   solo con Sonarr e Radarr configurati, e `calendar` con almeno uno dei due. Gli endpoint delle saghe e delle
   immagini sono aperti a ogni utente che ha fatto l'accesso. Quelli di
   `account` dipendono dalla rotta: `Account/Contacts` per ogni utente che ha

@@ -50,7 +50,9 @@ jobs:
 
       - run: flutter pub get
       - run: flutter gen-l10n
-      - run: flutter build apk --debug --target-platform android-arm
+      # Senza google-services.json: verifica che entrambi i flavor compilino anche senza Firebase.
+      - run: flutter build apk --flavor tv --debug --target-platform android-arm
+      - run: flutter build apk --flavor mobile --debug --target-platform android-arm
 
   # App Linux: build release e AppImage (docs/superpowers/specs/2026-12-08-linux-desktop-design.md §8.1).
   # Ubuntu 24.04 come nella release: l'AppImage prende la sua glibc e la sua libmpv.
