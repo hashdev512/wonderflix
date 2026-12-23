@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
 import it.wonderflix.tv.player.PlayerRegistry
 import it.wonderflix.tv.player.PlayerViewFactory
@@ -23,6 +24,19 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         hooks.onCreate(intent)
     }
+
+    // Sulle TV non Amazon si disegna con Skia. Su una iFFALCON 43U65A (TCL, probabile Realtek
+    // RTD2875P con GPU PowerVR BXE-4-32) l'app si chiudeva all'arrivo delle locandine. Causa
+    // probabile, senza logcat: Impeller, che su quella piattaforma disegna male sia con Vulkan sia
+    // con OpenGL ES (https://github.com/flutter/flutter/issues/189767, commenti compresi). Da
+    // Flutter 3.47.3 lì usa già OpenGL ES, e in release `ImpellerBackend` è ignorato: resta Skia.
+    // I dispositivi Amazon, su cui l'app è provata, tengono il renderer scelto da Flutter.
+    override fun getFlutterShellArgs(): FlutterShellArgs =
+        super.getFlutterShellArgs().apply {
+            if (BuildConfig.IS_TV && !Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) {
+                add(FlutterShellArgs.ARG_DISABLE_IMPELLER)
+            }
+        }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
