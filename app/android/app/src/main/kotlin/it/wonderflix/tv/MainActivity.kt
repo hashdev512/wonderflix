@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
     // I dispositivi Amazon, su cui l'app è provata, tengono il renderer scelto da Flutter.
     override fun getFlutterShellArgs(): FlutterShellArgs =
         super.getFlutterShellArgs().apply {
-            if (BuildConfig.IS_TV && !Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) {
+            if (TvDevice.isNonAmazonTv()) {
                 add(FlutterShellArgs.ARG_DISABLE_IMPELLER)
             }
         }

@@ -1,4 +1,15 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.FramesComputationMode
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import java.util.Properties
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.FieldVisitor
+import org.objectweb.asm.Label
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 
 plugins {
     id("com.android.application")
@@ -102,6 +113,92 @@ android {
             )
             signingConfig = signingConfigs.getByName(if (keyProperties != null) "release" else "debug")
         }
+    }
+}
+
+// Porta nella 3.47.5 la correzione di Flutter https://github.com/flutter/flutter/pull/193074
+// (dalla 3.52): FlutterView si dichiara campo di testo mentre un campo è attivo. Senza, su alcune
+// TV (Chromecast, Philips, TCL) Android non collega la tastiera a schermo: si vede, ma le frecce
+// vanno all'app e la chiudono. Visto su una iFFALCON 43U65A (TCL); riprodotto su un emulatore con
+// config_preventImeStartupUnlessTextEditor attivo. Rispetto a Flutter esclude i dispositivi Amazon
+// e non considera né le viste a display virtuale né TextInputType.none, che l'app non usa.
+// Se Flutter ha già il metodo, o un campo ha cambiato nome, la build si ferma.
+abstract class FlutterTextEditorFix : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData): Boolean =
+        classData.className == "io.flutter.embedding.android.FlutterView" ||
+            classData.className == "io.flutter.plugin.editing.TextInputPlugin"
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor {
+        val view = "io/flutter/embedding/android/FlutterView"
+        val plugin = "io/flutter/plugin/editing/TextInputPlugin"
+        val target = "$plugin\$InputTarget"
+        val isView = classContext.currentClassData.className.endsWith("FlutterView")
+        val added = if (isView) "onCheckIsTextEditor" else "isTextEditor"
+        val needed = if (isView) "textInputPlugin" else "inputTarget"
+        return object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            private var found = false
+
+            override fun visitField(
+                access: Int, name: String, descriptor: String, signature: String?, value: Any?,
+            ): FieldVisitor? {
+                if (name == needed) found = true
+                return super.visitField(access, name, descriptor, signature, value)
+            }
+
+            override fun visitMethod(
+                access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?,
+            ): MethodVisitor {
+                check(name != added) { "Flutter ha già $added: togli FlutterTextEditorFix da build.gradle.kts" }
+                return super.visitMethod(access, name, descriptor, signature, exceptions)
+            }
+
+            override fun visitEnd() {
+                check(found) { "Flutter non ha più $needed: rivedi FlutterTextEditorFix in build.gradle.kts" }
+                val no = Label()
+                super.visitMethod(Opcodes.ACC_PUBLIC, added, "()Z", null, null).run {
+                    visitCode()
+                    visitVarInsn(Opcodes.ALOAD, 0)
+                    if (isView) {
+                        // return isAttachedToFlutterEngine() && TvDevice.isNonAmazonTv() &&
+                        //     textInputPlugin != null && textInputPlugin.isTextEditor()
+                        visitMethodInsn(Opcodes.INVOKEVIRTUAL, view, "isAttachedToFlutterEngine", "()Z", false)
+                        visitJumpInsn(Opcodes.IFEQ, no)
+                        visitMethodInsn(Opcodes.INVOKESTATIC, "it/wonderflix/tv/TvDevice", "isNonAmazonTv", "()Z", false)
+                        visitJumpInsn(Opcodes.IFEQ, no)
+                        visitVarInsn(Opcodes.ALOAD, 0)
+                        visitFieldInsn(Opcodes.GETFIELD, view, "textInputPlugin", "L$plugin;")
+                        visitJumpInsn(Opcodes.IFNULL, no)
+                        visitVarInsn(Opcodes.ALOAD, 0)
+                        visitFieldInsn(Opcodes.GETFIELD, view, "textInputPlugin", "L$plugin;")
+                        visitMethodInsn(Opcodes.INVOKEVIRTUAL, plugin, "isTextEditor", "()Z", false)
+                        visitInsn(Opcodes.IRETURN)
+                    } else {
+                        // return inputTarget.type == InputTarget.Type.FRAMEWORK_CLIENT
+                        visitFieldInsn(Opcodes.GETFIELD, plugin, "inputTarget", "L$target;")
+                        visitFieldInsn(Opcodes.GETFIELD, target, "type", "L$target\$Type;")
+                        visitFieldInsn(Opcodes.GETSTATIC, "$target\$Type", "FRAMEWORK_CLIENT", "L$target\$Type;")
+                        visitJumpInsn(Opcodes.IF_ACMPNE, no)
+                        visitInsn(Opcodes.ICONST_1)
+                        visitInsn(Opcodes.IRETURN)
+                    }
+                    visitLabel(no)
+                    visitInsn(Opcodes.ICONST_0)
+                    visitInsn(Opcodes.IRETURN)
+                    visitMaxs(2, 1)
+                    visitEnd()
+                }
+                super.visitEnd()
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withFlavor("device" to "tv")) { variant ->
+        variant.instrumentation.transformClassesWith(FlutterTextEditorFix::class.java, InstrumentationScope.ALL) {}
+        variant.instrumentation.setAsmFramesComputationMode(
+            FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_METHODS,
+        )
     }
 }
 
