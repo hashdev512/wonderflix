@@ -41,6 +41,7 @@ Flutter client (Windows, Linux, web, Android TV and Android mobile) for a Jellyf
 - Plugin tests run against Jellyfin 10.11.9 DLLs, but the plugin compiles against 10.11.0. Jellyfin changes APIs in patch releases, so don't assume a 10.11.0 signature still exists.
 - A locally built AppImage bundles CachyOS libs (libmpv, ffmpeg, ... from the znver4 repos) and only runs on the Linux PC. Distributable AppImages come from CI (Ubuntu 24.04). The library check fails on a local build (Arch's libmpv needs `/usr/lib/libmujs.so` by absolute path, which is never bundled); only the CI build has to pass it.
 - Linux keyring: profiles are stored through the Secret Service (libsecret). On KDE no service file declares `org.freedesktop.secrets`, so the app starts `kwalletd6` (or `kwalletd5`) over D-Bus itself; without any keyring the login is not saved and the app says so.
+- Linux keyring without a password (common with automatic login): GNOME Keyring keeps it as a plain text file, and a secret with a backslash comes back empty as soon as the file is re-read (GNOME/gnome-keyring merge requests 111 and 116, still open). So on Linux profiles are saved as base64 (`asBase64` in `profile_store.dart`). Anything else saved with `flutter_secure_storage` on Linux must avoid quotes, backslashes and newlines too: the plugin keeps every key in a single JSON item, and one bad value empties them all.
 - Server access: `ssh ultra` (Ultra.cc seedbox, Jellyfin base path `/jellyfin`). With scp, quote paths with spaces and don't backslash-escape them.
 
 ## Workflow rules

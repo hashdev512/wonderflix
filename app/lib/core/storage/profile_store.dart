@@ -203,17 +203,22 @@ abstract interface class ProfileStore {
 /// In quei casi i profili sono persi come con dati rovinati.
 ///
 /// Su Linux lo storage è il portachiavi (Secret Service, via libsecret):
-/// senza KWallet o GNOME Keyring ogni lettura e scrittura lancia.
+/// senza KWallet o GNOME Keyring ogni lettura e scrittura lancia. Lì i
+/// profili si salvano in base64 (vedi [asBase64]).
 class SecureProfileStore implements ProfileStore {
   SecureProfileStore({
     FlutterSecureStorage? storage,
     this.key = defaultKey,
     this.legacyKey = SecureSessionStore.key,
     required this.legacyDeviceId,
+    this.asBase64 = false,
     this.onStorageAccess,
   }) : _storage = storage ?? const FlutterSecureStorage();
 
   static const defaultKey = 'wonderflix.profiles';
+
+  /// Davanti ai profili salvati in base64.
+  static const _base64Prefix = 'b64:';
 
   final FlutterSecureStorage _storage;
   final String key;
@@ -224,6 +229,14 @@ class SecureProfileStore implements ProfileStore {
   /// Il DeviceId di quella sessione (`device_id` delle preferenze, o quello
   /// dell'istanza di sviluppo).
   final String legacyDeviceId;
+
+  /// Salva i profili in base64 invece che in JSON (la lettura accetta
+  /// entrambi). Serve su Linux: un portachiavi di GNOME senza password è un
+  /// file di testo, e quando `gnome-keyring` lo rilegge (al riavvio, o dopo
+  /// che un altro programma salva qualcosa) un segreto con una barra rovesciata
+  /// torna vuoto. `flutter_secure_storage` mette il nostro JSON dentro il suo,
+  /// quindi ogni virgoletta ne avrebbe una, e l'accesso si perdeva.
+  final bool asBase64;
 
   /// Dopo ogni accesso allo storage: `true` se è riuscito, `false` se ha
   /// lanciato. Su Linux dice alla schermata di accesso che manca il
@@ -249,7 +262,8 @@ class SecureProfileStore implements ProfileStore {
     onStorageAccess?.call(true);
     if (raw == null) return _migrate();
     try {
-      return ProfileBook.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return ProfileBook.fromJson(
+          jsonDecode(_decode(raw)) as Map<String, dynamic>);
     } on Object catch (error) {
       // Come una sessione illeggibile: si rifà l'accesso (spec K §9.1).
       _log.warning('profili illeggibili: ${error.runtimeType}');
@@ -317,7 +331,8 @@ class SecureProfileStore implements ProfileStore {
       toWrite = _withStored(book, stored);
     }
     try {
-      await _storage.write(key: key, value: jsonEncode(toWrite.toJson()));
+      await _storage.write(
+          key: key, value: _encode(jsonEncode(toWrite.toJson())));
     } on Object {
       onStorageAccess?.call(false);
       rethrow;
@@ -325,6 +340,13 @@ class SecureProfileStore implements ProfileStore {
     onStorageAccess?.call(true);
     return toWrite;
   }
+
+  String _encode(String json) =>
+      asBase64 ? '$_base64Prefix${base64Encode(utf8.encode(json))}' : json;
+
+  static String _decode(String raw) => raw.startsWith(_base64Prefix)
+      ? utf8.decode(base64Decode(raw.substring(_base64Prefix.length)))
+      : raw;
 
   /// [book] con davanti i profili di [stored] che non ha, finché c'è posto
   /// (al massimo [ProfileBook.maxProfiles]): quelli di [book] restano tutti

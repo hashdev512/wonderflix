@@ -255,6 +255,52 @@ void main() {
     expect(await storage.read(key: SecureProfileStore.defaultKey), isNull);
   });
 
+  group('in base64 (portachiavi di Linux)', () {
+    SecureProfileStore base64Store() => SecureProfileStore(
+        legacyDeviceId: 'dev-installazione', asBase64: true);
+
+    Future<String?> saved() =>
+        const FlutterSecureStorage().read(key: SecureProfileStore.defaultKey);
+
+    test('scrive senza barre rovesciate né virgolette, e rilegge', () async {
+      final book = const ProfileBook()
+          .upsert(profile('u1', name: r'Niccolò "Nic" \ 日本', imageTag: 'tag'))
+          .upsert(profile('u2', expired: true))
+          .withLast('u1');
+      await base64Store().write(book);
+
+      expect(await saved(), matches(RegExp(r'^b64:[A-Za-z0-9+/]+=*$')));
+      // Come lo salva flutter_secure_storage: un JSON con dentro il valore.
+      expect(jsonEncode({SecureProfileStore.defaultKey: await saved()}),
+          isNot(contains(r'\')));
+      expect((await base64Store().read()).toJson(), book.toJson());
+    });
+
+    test('legge i profili salvati in JSON, e li riscrive in base64', () async {
+      final book = const ProfileBook().upsert(profile('u1')).withLast('u1');
+      await store().write(book);
+      expect(await saved(), startsWith('{'));
+
+      final read = await base64Store().read();
+      expect(read.toJson(), book.toJson());
+      await base64Store().write(read);
+      expect(await saved(), startsWith('b64:'));
+    });
+
+    test('base64 rovinato: nessun profilo, nessuna eccezione', () async {
+      FlutterSecureStorage.setMockInitialValues(
+          {SecureProfileStore.defaultKey: 'b64:non è base64'});
+      expect((await base64Store().read()).isEmpty, isTrue);
+    });
+  });
+
+  test('altrove si scrive in JSON, come prima', () async {
+    await store().write(const ProfileBook().upsert(profile('u1')));
+    final raw = await const FlutterSecureStorage()
+        .read(key: SecureProfileStore.defaultKey);
+    expect(jsonDecode(raw!), containsPair('version', 1));
+  });
+
   test('profili illeggibili: nessun profilo, nessuna eccezione', () async {
     FlutterSecureStorage.setMockInitialValues(
         {SecureProfileStore.defaultKey: 'non-json'});

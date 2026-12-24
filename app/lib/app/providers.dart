@@ -29,6 +29,7 @@ final profileStoreProvider = Provider<ProfileStore>((ref) {
     key: profilesKeyFor(devInstance),
     legacyKey: sessionKeyFor(devInstance),
     legacyDeviceId: ref.watch(clientInfoProvider).deviceId,
+    asBase64: linux,
     onStorageAccess: linux
         ? (ok) => ref.read(secureStorageFailingProvider.notifier).report(ok: ok)
         : null,
