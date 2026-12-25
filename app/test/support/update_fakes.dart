@@ -9,11 +9,13 @@ import 'package:wonderflix/features/update/update_controller.dart';
 ReleaseInfo testRelease({
   String version = '0.2.0',
   String notes = '## Novità\n- Più veloce',
+  Map<String, String> localizedNotes = const {},
   String? minVersion,
 }) =>
     ReleaseInfo(
       version: Version.parse(version),
       notes: notes,
+      localizedNotes: localizedNotes,
       minVersion: minVersion == null ? null : Version.parse(minVersion),
       installerName: 'WonderFlix-Setup-$version.exe',
       installerUrl: Uri.parse('https://x/WonderFlix-Setup-$version.exe'),

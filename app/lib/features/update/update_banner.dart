@@ -45,7 +45,8 @@ class _UpdateBannerState extends State<UpdateBanner> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final notes = widget.release.notes;
+    final notes = widget.release
+        .notesForLanguage(Localizations.localeOf(context).languageCode);
     final openPage = widget.onOpenReleasePage;
     final version = widget.release.version.toString();
     return ConstrainedBox(

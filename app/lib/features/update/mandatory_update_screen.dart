@@ -40,6 +40,8 @@ class MandatoryUpdateScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final release = update.release!;
+    final notes =
+        release.notesForLanguage(Localizations.localeOf(context).languageCode);
     final progress = update.progress;
     final tv = FormFactor.of(context).tv;
     const muted = TextStyle(color: WfColors.creamMuted);
@@ -61,12 +63,12 @@ class MandatoryUpdateScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(l.updateRequiredBody(release.version.toString()),
                       style: const TextStyle(color: WfColors.creamMuted)),
-                  if (release.notes.isNotEmpty) ...[
+                  if (notes.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 280),
                       child: SingleChildScrollView(
-                          child: ReleaseNotes(markdown: release.notes)),
+                          child: ReleaseNotes(markdown: notes)),
                     ),
                   ],
                   const SizedBox(height: 24),

@@ -695,4 +695,88 @@ void main() {
       expect(exits, 1);
     });
   });
+
+  group('note localizzate in MandatoryUpdateScreen', () {
+    final bilingual = testRelease(
+      minVersion: '0.2.0',
+      localizedNotes: const {
+        'en': "## What's new\n- Faster",
+        'it': '## Novità\n- Più veloce',
+      },
+    );
+
+    testWidgets('mostra solo le note della lingua attiva', (tester) async {
+      await pumpApp(
+        tester,
+        MandatoryUpdateScreen(
+          update: UpdateState(
+            release: bilingual,
+            mandatory: true,
+            installer: installer,
+          ),
+          onInstall: () {},
+          onRetry: () {},
+          onOpenReleasePage: () {},
+        ),
+        locale: const Locale('en'),
+      );
+      expect(find.text('Update required'), findsOneWidget);
+      expect(find.text('Faster'), findsOneWidget);
+      expect(find.text('Più veloce'), findsNothing);
+
+      await pumpApp(
+        tester,
+        MandatoryUpdateScreen(
+          update: UpdateState(
+            release: bilingual,
+            mandatory: true,
+            installer: installer,
+          ),
+          onInstall: () {},
+          onRetry: () {},
+          onOpenReleasePage: () {},
+        ),
+        locale: const Locale('it'),
+      );
+      expect(find.text('Aggiornamento necessario'), findsOneWidget);
+      expect(find.text('Più veloce'), findsOneWidget);
+      expect(find.text('Faster'), findsNothing);
+    });
+
+    testWidgets('aggiorna le note quando cambia la lingua', (tester) async {
+      final locale = ValueNotifier(const Locale('en'));
+      addTearDown(locale.dispose);
+      await tester.pumpWidget(
+        ValueListenableBuilder<Locale>(
+          valueListenable: locale,
+          builder: (context, currentLocale, _) => MaterialApp(
+            theme: buildWonderflixTheme(),
+            locale: currentLocale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) =>
+                FormFactorScope(tv: false, child: child!),
+            home: MandatoryUpdateScreen(
+              update: UpdateState(
+                release: bilingual,
+                mandatory: true,
+                installer: installer,
+              ),
+              onInstall: () {},
+              onRetry: () {},
+              onOpenReleasePage: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Faster'), findsOneWidget);
+      expect(find.text('Più veloce'), findsNothing);
+
+      locale.value = const Locale('it');
+      await tester.pump();
+      expect(find.text('Più veloce'), findsOneWidget);
+      expect(find.text('Faster'), findsNothing);
+    });
+  });
 }

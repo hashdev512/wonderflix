@@ -71,7 +71,8 @@ Future<void> _setSurface(WidgetTester tester, Size size) async {
   });
 }
 
-/// Monta [child] con tema, localizzazione italiana e provider di test.
+/// Monta [child] con tema, localizzazione (italiana di default) e provider di
+/// test.
 ///
 /// Il carosello della Home non avanza da solo salvo [carouselAutoplay]:
 /// non va sovrascritto di nuovo negli [overrides].
@@ -80,6 +81,7 @@ Future<void> pumpApp(
   Widget child, {
   List<Override> overrides = const [],
   Size surfaceSize = const Size(1440, 900),
+  Locale locale = const Locale('it'),
   MotionLevel motion = MotionLevel.reduced,
   bool carouselAutoplay = false,
   bool touch = false,
@@ -92,7 +94,7 @@ Future<void> pumpApp(
     retry: (_, _) => null,
     child: MaterialApp(
       theme: buildWonderflixTheme(tv: tv),
-      locale: const Locale('it'),
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => FormFactorScope(

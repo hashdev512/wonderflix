@@ -12,6 +12,7 @@ class ReleaseInfo {
   const ReleaseInfo({
     required this.version,
     required this.notes,
+    this.localizedNotes = const {},
     required this.minVersion,
     required this.installerName,
     required this.installerUrl,
@@ -21,8 +22,22 @@ class ReleaseInfo {
 
   final Version version;
 
-  /// Note di rilascio in markdown, senza il marcatore `min-version`.
+  /// Note di rilascio in markdown, senza i marcatori interni.
   final String notes;
+
+  /// Note di rilascio divise per codice lingua normalizzato (es. `en`, `it`).
+  final Map<String, String> localizedNotes;
+
+  /// Note di rilascio per [languageCode], con ripiego su `en`, `it`, la prima
+  /// lingua presente oppure [notes] per le release senza blocchi localizzati.
+  String notesForLanguage(String languageCode) {
+    if (localizedNotes.isEmpty) return notes;
+    final code = _normalizeLanguageCode(languageCode);
+    return localizedNotes[code] ??
+        localizedNotes['en'] ??
+        localizedNotes['it'] ??
+        localizedNotes.values.first;
+  }
 
   /// Versione minima ancora accettata; sotto, l'aggiornamento è obbligatorio.
   final Version? minVersion;
@@ -85,6 +100,7 @@ ReleaseInfo? parseRelease(Map<String, dynamic> json,
   return ReleaseInfo(
     version: version,
     notes: releaseNotesForDisplay(notes),
+    localizedNotes: localizedReleaseNotesFrom(notes),
     minVersion: minVersionFrom(notes),
     installerName: installerName,
     installerUrl: installerUrl,
@@ -95,6 +111,19 @@ ReleaseInfo? parseRelease(Map<String, dynamic> json,
 
 final _minVersionMarker =
     RegExp(r'<!--\s*wonderflix:min-version=([^\s>]+)\s*-->');
+final _localizedNotesBlock = RegExp(
+  r'<!--\s*wonderflix:notes\s+lang=([a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]+)*)\s*-->'
+  r'([\s\S]*?)'
+  r'<!--\s*/wonderflix:notes\s*-->',
+  caseSensitive: false,
+);
+final _localizedNotesMarker = RegExp(
+  r'<!--\s*/?wonderflix:notes(?:\s+[^>]*)?\s*-->',
+  caseSensitive: false,
+);
+
+String _normalizeLanguageCode(String code) =>
+    code.trim().toLowerCase().split(RegExp(r'[-_]')).first;
 
 /// Versione del marcatore `<!-- wonderflix:min-version=X.Y.Z -->`.
 Version? minVersionFrom(String notes) {
@@ -107,9 +136,28 @@ Version? minVersionFrom(String notes) {
   }
 }
 
-/// Le note da mostrare: senza il marcatore.
-String releaseNotesForDisplay(String notes) =>
-    notes.replaceAll(_minVersionMarker, '').trim();
+/// Note di rilascio per lingua estratte dai blocchi
+/// `<!-- wonderflix:notes lang=XX --> ... <!-- /wonderflix:notes -->`.
+Map<String, String> localizedReleaseNotesFrom(String rawBody) {
+  final result = <String, String>{};
+  for (final match in _localizedNotesBlock.allMatches(rawBody)) {
+    final code = _normalizeLanguageCode(match[1]!);
+    final content = match[2]!
+        .replaceAll(_minVersionMarker, '')
+        .replaceAll(_localizedNotesMarker, '')
+        .trim();
+    if (content.isEmpty) continue;
+    final existing = result[code];
+    result[code] = existing == null ? content : '$existing\n\n$content';
+  }
+  return Map.unmodifiable(result);
+}
+
+/// Le note da mostrare: senza i marcatori interni.
+String releaseNotesForDisplay(String notes) => notes
+    .replaceAll(_minVersionMarker, '')
+    .replaceAll(_localizedNotesMarker, '')
+    .trim();
 
 final _sha256Hex = RegExp(r'^[0-9a-f]{64}$');
 

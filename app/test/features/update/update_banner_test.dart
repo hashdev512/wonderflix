@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wonderflix/features/update/release_notes.dart';
 import 'package:wonderflix/features/update/update_banner.dart';
 import 'package:wonderflix/ui/wf_buttons.dart';
 
@@ -79,5 +80,97 @@ void main() {
     await t.tap(find.text('Apri la pagina della release'));
     expect(opens, 1);
     expect(t.takeException(), isNull);
+  });
+
+  group('note localizzate', () {
+    final bilingual = testRelease(
+      localizedNotes: const {
+        'en': "## What's new\n- Faster",
+        'it': '## Novità\n- Più veloce',
+      },
+    );
+
+    testWidgets('in inglese mostra solo le note inglesi', (t) async {
+      await pumpApp(
+        t,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: UpdateBanner(
+              release: bilingual,
+              onRestart: () {},
+              onLater: () {},
+            ),
+          ),
+        ),
+        locale: const Locale('en'),
+      );
+      await t.tap(find.text("What's new"));
+      await t.pump();
+      expect(find.text('Faster'), findsOneWidget);
+      expect(find.text('Più veloce'), findsNothing);
+    });
+
+    testWidgets('in italiano mostra solo le note italiane', (t) async {
+      await pumpApp(
+        t,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: UpdateBanner(
+              release: bilingual,
+              onRestart: () {},
+              onLater: () {},
+            ),
+          ),
+        ),
+        locale: const Locale('it'),
+      );
+      await t.tap(find.text('Novità'));
+      await t.pump();
+      expect(find.text('Più veloce'), findsOneWidget);
+      expect(find.text('Faster'), findsNothing);
+    });
+
+    testWidgets(
+      'compatibilità app <= 0.48.2: body bilingue grezzo senza min-version '
+      'mostra entrambe le lingue e nessun marcatore',
+      (t) async {
+        const rawBody = '''
+<!-- wonderflix:notes lang=en -->
+## What's new
+- Faster
+
+<!-- /wonderflix:notes -->
+
+---
+
+<!-- wonderflix:notes lang=it -->
+## Novità
+- Più veloce
+
+<!-- /wonderflix:notes -->
+
+<!-- wonderflix:min-version=0.49.0 -->
+''';
+        final legacyDisplayed = rawBody
+            .replaceAll(RegExp(r'<!--\s*wonderflix:min-version=([^\s>]+)\s*-->'), '')
+            .trim();
+        await pumpApp(
+          t,
+          Scaffold(
+            body: SingleChildScrollView(
+              child: ReleaseNotes(markdown: legacyDisplayed),
+            ),
+          ),
+        );
+        expect(find.text('Faster'), findsOneWidget);
+        expect(find.text('Più veloce'), findsOneWidget);
+        expect(
+          find.textContaining('wonderflix:notes', findRichText: true),
+          findsNothing,
+        );
+      },
+    );
   });
 }

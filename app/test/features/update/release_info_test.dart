@@ -143,6 +143,214 @@ void main() {
     expect(minVersionFrom('nessun marcatore'), isNull);
   });
 
+  group('note localizzate', () {
+    test('blocchi en e it separati da --- in qualsiasi ordine', () {
+      const enFirst = '''
+<!-- wonderflix:notes lang=en -->
+## What's new
+- Faster
+
+<!-- /wonderflix:notes -->
+
+---
+
+<!-- wonderflix:notes lang=it -->
+## Novità
+- Più veloce
+
+<!-- /wonderflix:notes -->
+''';
+      const itFirst = '''
+<!-- wonderflix:notes lang=it -->
+## Novità
+- Più veloce
+
+<!-- /wonderflix:notes -->
+
+---
+
+<!-- wonderflix:notes lang=en -->
+## What's new
+- Faster
+
+<!-- /wonderflix:notes -->
+''';
+      for (final body in [enFirst, itFirst]) {
+        final release = parse(releaseJson(body: body))!;
+        expect(release.localizedNotes.keys, unorderedEquals(['en', 'it']));
+        expect(release.notesForLanguage('en'), "## What's new\n- Faster");
+        expect(release.notesForLanguage('it'), '## Novità\n- Più veloce');
+        expect(release.notesForLanguage('en'), isNot(contains('---')));
+        expect(release.notesForLanguage('it'), isNot(contains('---')));
+        expect(release.notes, isNot(contains('wonderflix:notes')));
+        expect(release.notes, contains('Faster'));
+        expect(release.notes, contains('Più veloce'));
+      }
+    });
+
+    test('tollera maiuscole, spazi e codici regionali', () {
+      const body = '''
+<!--  wonderflix:notes  lang=EN-US  -->
+- Faster
+<!--  /WONDERFLIX:NOTES  -->
+
+<!--   WONDERFLIX:NOTES   LANG=it_IT   -->
+- Più veloce
+<!--/wonderflix:notes-->
+''';
+      final release = parse(releaseJson(body: body))!;
+      expect(release.localizedNotes, {
+        'en': '- Faster',
+        'it': '- Più veloce',
+      });
+      expect(release.notesForLanguage('en-US'), '- Faster');
+      expect(release.notesForLanguage('  IT_it '), '- Più veloce');
+      expect(release.notesForLanguage('EN'), '- Faster');
+    });
+
+    test('min-version fuori e dentro un blocco: letto e rimosso dalle note',
+        () {
+      const outside = '''
+<!-- wonderflix:min-version=0.2.0 -->
+
+<!-- wonderflix:notes lang=en -->
+- Faster
+
+<!-- /wonderflix:notes -->
+
+---
+
+<!-- wonderflix:notes lang=it -->
+- Più veloce
+
+<!-- /wonderflix:notes -->
+''';
+      const inside = '''
+<!-- wonderflix:notes lang=en -->
+- Faster
+<!-- wonderflix:min-version=0.2.0 -->
+
+<!-- /wonderflix:notes -->
+
+---
+
+<!-- wonderflix:notes lang=it -->
+- Più veloce
+
+<!-- /wonderflix:notes -->
+''';
+      for (final body in [outside, inside]) {
+        final release = parse(releaseJson(body: body))!;
+        expect(release.minVersion, Version(0, 2, 0));
+        expect(release.notesForLanguage('en'), '- Faster');
+        expect(release.notesForLanguage('it'), '- Più veloce');
+        expect(release.notes, isNot(contains('min-version')));
+      }
+    });
+
+    test('lingua mancante: ripiego su en, poi it, poi prima disponibile', () {
+      final itOnly = parse(releaseJson(body: '''
+<!-- wonderflix:notes lang=it -->
+- Solo italiano
+<!-- /wonderflix:notes -->
+'''))!;
+      expect(itOnly.notesForLanguage('en'), '- Solo italiano');
+      expect(itOnly.notesForLanguage('fr'), '- Solo italiano');
+
+      final enOnly = parse(releaseJson(body: '''
+<!-- wonderflix:notes lang=en -->
+- English only
+<!-- /wonderflix:notes -->
+'''))!;
+      expect(enOnly.notesForLanguage('it'), '- English only');
+      expect(enOnly.notesForLanguage('fr'), '- English only');
+
+      // `it` prima di `en` per verificare la priorità esplicita di `en`.
+      final both = parse(releaseJson(body: '''
+<!-- wonderflix:notes lang=it -->
+- Italiano
+<!-- /wonderflix:notes -->
+<!-- wonderflix:notes lang=en -->
+- English
+<!-- /wonderflix:notes -->
+'''))!;
+      expect(both.notesForLanguage('fr'), '- English');
+
+      final deOnly = parse(releaseJson(body: '''
+<!-- wonderflix:notes lang=de -->
+- Nur Deutsch
+<!-- /wonderflix:notes -->
+'''))!;
+      expect(deOnly.notesForLanguage('fr'), '- Nur Deutsch');
+    });
+
+    test('body legacy senza marcatori: note complete per ogni lingua', () {
+      const body = '## Novità\n- Più veloce\n\n<!-- wonderflix:min-version=0.2.0 -->';
+      final release = parse(releaseJson(body: body))!;
+      expect(release.localizedNotes, isEmpty);
+      expect(release.notesForLanguage('it'), '## Novità\n- Più veloce');
+      expect(release.notesForLanguage('en'), '## Novità\n- Più veloce');
+      expect(release.notesForLanguage('fr'), '## Novità\n- Più veloce');
+    });
+
+    test('blocchi vuoti ignorati e marcatori sparsi rimossi dal ripiego', () {
+      const onlyEmpty = '''
+<!-- wonderflix:notes lang=en -->  
+<!-- /wonderflix:notes -->
+''';
+      final emptyRelease = parse(releaseJson(body: onlyEmpty))!;
+      expect(emptyRelease.localizedNotes, isEmpty);
+      expect(emptyRelease.notes, isEmpty);
+      expect(emptyRelease.notesForLanguage('en'), isEmpty);
+
+      const emptyEnWithIt = '''
+<!-- wonderflix:notes lang=en -->   
+<!-- /wonderflix:notes -->
+<!-- wonderflix:notes lang=it -->
+- Solo italiano
+<!-- /wonderflix:notes -->
+''';
+      final partialRelease = parse(releaseJson(body: emptyEnWithIt))!;
+      expect(partialRelease.localizedNotes, {'it': '- Solo italiano'});
+      expect(partialRelease.notesForLanguage('en'), '- Solo italiano');
+
+      const stray = '''
+<!-- wonderflix:notes lang=en -->
+- Riga libera
+<!-- /wonderflix:notes -->
+<!-- wonderflix:notes lang=it -->
+''';
+      expect(
+        releaseNotesForDisplay(stray),
+        '- Riga libera',
+      );
+      expect(
+        releaseNotesForDisplay('<!-- wonderflix:notes lang=en -->- Senza chiusura'),
+        '- Senza chiusura',
+      );
+    });
+
+    test('blocchi duplicati per la stessa lingua vengono uniti', () {
+      const body = '''
+<!-- wonderflix:notes lang=en -->
+- First change
+<!-- /wonderflix:notes -->
+
+<!-- wonderflix:notes lang=en -->
+   
+<!-- /wonderflix:notes -->
+
+<!-- wonderflix:notes lang=EN-US -->
+- Second change
+<!-- /wonderflix:notes -->
+''';
+      final release = parse(releaseJson(body: body))!;
+      expect(release.localizedNotes, {
+        'en': '- First change\n\n- Second change',
+      });
+    });
+  });
+
   test('parseSha256File: hash in minuscolo, anche con nome e spazi', () {
     const hash =
         'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
