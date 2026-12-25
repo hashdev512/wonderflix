@@ -1,3 +1,5 @@
+[English](INSTALL-TV.md) · **Italiano**
+
 # WonderFlix sulla TV
 
 WonderFlix per la TV non è negli store: si installa con l'app **Downloader** da un indirizzo fisso, e poi si aggiorna da sola dalle Impostazioni di WonderFlix.

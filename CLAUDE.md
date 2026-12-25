@@ -1,6 +1,6 @@
 # WonderFlix
 
-Flutter client (Windows, Linux, web, Android TV and Android mobile) for a Jellyfin server, plus the server plugin "WonderFlix Watch Party" (.NET). Docs, specs and commit messages are in Italian; code is in English.
+Flutter client (Windows, Linux, web, Android TV and Android mobile) for a Jellyfin server, plus the server plugin "WonderFlix Watch Party" (.NET). Public GitHub docs (`README.md`, `docs/INSTALL-TV.md`, `docs/INSTALL-ANDROID.md`) are in English with Italian counterparts (`README.it.md`, `docs/INSTALLAZIONE-*.md`); release notes are bilingual EN/IT. Internal docs, plugin docs, specs, plans, and commit messages are in Italian; code is in English.
 
 ## Layout
 - `app/` Flutter app. `lib/app` (router, shell, theme), `lib/core` (jellyfin, syncplay, party_channel, ...), `lib/features/*`, `lib/ui` (shared widgets). Localizations in `app/l10n`.

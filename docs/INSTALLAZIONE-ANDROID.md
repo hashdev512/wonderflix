@@ -1,3 +1,5 @@
+[English](INSTALL-ANDROID.md) · **Italiano**
+
 # WonderFlix su Android (telefoni e tablet)
 
 WonderFlix per telefoni e tablet Android (`it.wonderflix.app`) non è sul Google Play Store: si scarica da un indirizzo fisso e poi si aggiorna da solo dentro l'app.

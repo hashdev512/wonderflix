@@ -1,49 +1,92 @@
+**English** · [Italiano](README.it.md)
+
 # WonderFlix
 
-Client per il server Jellyfin WonderFlix: app desktop per Windows e Linux, sito web, app per telefoni e tablet Android e app per la TV (Fire TV, Android TV).
+Cross-platform Flutter client for a Jellyfin server — desktop apps for Windows and Linux, a web app, an Android phone/tablet app, and a TV app (Fire TV, Google TV, Android TV) — paired with the optional Jellyfin server plugin **WonderFlix Watch Party** (`.NET`).
 
-## Struttura
+WonderFlix works on Jellyfin **10.11.x** even without the plugin. Installing the plugin automatically enables Watch Parties, social features, requests, notifications, and admin tools.
 
-- `app/`: l'app Flutter (Windows, Linux, web, Android, Android TV); l'installer di Windows sta in `app/installer/`, lo script dell'AppImage in `app/linux/packaging/`.
-- `plugin/`: il plugin Jellyfin "WonderFlix Watch Party", vedi `plugin/README.md`.
-- `docs/`: documentazione, spec e piani.
+## Features
 
-## Linux: scaricare e avviare l'AppImage
+### Playback & Library
+- **Cross-platform playback:** native playback via `media_kit`/libmpv on Windows and Linux, ExoPlayer/Media3 (with `libass`) on Android and Android TV, and the browser player (with `libass-wasm`) on Web — with direct play and automatic transcode fallback.
+- **Rich playback controls:** ASS/PGS/SRT subtitles, skip intro/recap, trickplay seek previews, playback speed control, next-episode auto-play, and in-app trailers (with plugin).
+- **Library & discovery:** multi-profile switching (*"Who's watching?"*), My List, Collections (Sagas, with plugin), Watch history, and the *"What should I watch tonight?"* picker.
+- **Sign-in & integrations:** Quick Connect and password login, Discord Rich Presence, OS media controls (Windows SMTC, Linux MPRIS, Android mobile MediaSession), and automatic in-app updates (with English & Italian release notes).
 
-L'app per Linux è un AppImage per PC x86_64: un solo file, niente installazione.
+### Social & Watch Party *(with plugin)*
+- **SyncPlay Watch Parties:** public, friends-only, and private code rooms with chat, reactions, and a shared queue.
+- **Friends & activity:** friend list, live watching activity, and recently watched by friends.
+- **Movie Match:** group swipe-to-match room that picks titles nobody has seen yet and launches a private party with matches.
+- **Ratings & recommendations:** end-of-party and per-title Friends' Ratings, plus Recommendations between friends.
+- **Notifications:** in-app inbox, Web Push, and Android FCM push notifications.
 
-1. Scarica `WonderFlix-X.Y.Z-x86_64.AppImage` dall'ultima release su GitHub (il file `.sha256` accanto serve a controllarlo: `sha256sum -c WonderFlix-X.Y.Z-x86_64.AppImage.sha256`).
-2. Mettilo in una cartella tua, per esempio `~/Applications`, e rendilo eseguibile: `chmod +x WonderFlix-X.Y.Z-x86_64.AppImage` (o dal file manager: Proprietà → Permessi → "Eseguibile").
-3. Doppio clic sul file. Al primo avvio WonderFlix compare nel menu delle applicazioni e da lì in poi si apre anche dal menu.
+### Requests, Calendar & Admin
+- **Requests & schedule *(with plugin)*:** Seerr movie and series requests, upcoming releases, and a release calendar backed by Sonarr and Radarr.
+- **Issue reports & subtitles:** report problems on titles *(with plugin)* and search, download, or upload subtitles.
+- **Account recovery & invites *(with plugin)*:** self-service password recovery via Discord or email, and temporary invite links with optional account expiry.
+- **Admin dashboard:** active sessions, users, and metadata/artwork editing, plus custom Home layout, automatic downloads with Radarr/Sonarr/Prowlarr, and seedbox storage management *(with plugin)*.
 
-L'app si aggiorna da sola sostituendo il file, se la cartella è scrivibile: per questo meglio una cartella tua che `/opt`. Non serve il pacchetto libfuse2 (il runtime dell'AppImage ha la sua libfuse); se l'AppImage non parte per un errore di FUSE (per esempio in un container o senza `fusermount`), avviala da terminale con `APPIMAGE_EXTRACT_AND_RUN=1 ./WonderFlix-X.Y.Z-x86_64.AppImage`.
+## Download & Installation
 
-Per salvare l'accesso serve un portachiavi (KWallet o GNOME Keyring), presente di solito su KDE e GNOME. Per disinstallare: Impostazioni → "Rimuovi dal menu", poi cancella il file.
+### Windows
+Download `WonderFlix-Setup-X.Y.Z.exe` (and its `.sha256` checksum) from [GitHub Releases](https://github.com/davidesidoti/wonderflix/releases/latest). It installs per user in `%LocalAppData%\Programs\WonderFlix` without administrator rights and updates automatically.
 
-Distribuzioni supportate (glibc 2.39 o più nuova): Ubuntu 24.04 e successive, Linux Mint 22+, Debian 13, Fedora 40+, openSUSE Tumbleweed, Arch e derivate (CachyOS, EndeavourOS, Manjaro). Ubuntu 22.04 e più vecchie no.
+### Linux (AppImage)
+The Linux app is a single-file AppImage for x86_64 PCs — no installation required.
 
-## Android (telefoni, tablet e TV)
+1. Download `WonderFlix-X.Y.Z-x86_64.AppImage` from the latest [GitHub Release](https://github.com/davidesidoti/wonderflix/releases/latest) (the companion `.sha256` file verifies it: `sha256sum -c WonderFlix-X.Y.Z-x86_64.AppImage.sha256`).
+2. Place it in a folder you own, such as `~/Applications`, and mark it executable: `chmod +x WonderFlix-X.Y.Z-x86_64.AppImage` (or via your file manager: Properties → Permissions → "Executable").
+3. Double-click the file. On first launch WonderFlix adds itself to your application menu so you can launch it from there afterwards.
 
-- **Telefoni e tablet Android (`it.wonderflix.app`):** scarica `https://hashvps.aiko.usbx.me/wonderflix/android.apk` (o `WonderFlix-Android-X.Y.Z.apk` dall'ultima release su GitHub). Guida passo passo in [`docs/INSTALLAZIONE-ANDROID.md`](docs/INSTALLAZIONE-ANDROID.md).
-- **Fire TV / Google TV / Android TV (`it.wonderflix.tv`):** installazione con Downloader da `https://hashvps.aiko.usbx.me/wonderflix/tv.apk`. Guida passo passo in [`docs/INSTALLAZIONE-TV.md`](docs/INSTALLAZIONE-TV.md).
+WonderFlix updates itself by replacing the AppImage file if its folder is writable, so a folder in your home directory is better than `/opt`. `libfuse2` is not required (the AppImage runtime bundles its own libfuse); if launching fails with a FUSE error (for example inside a container or without `fusermount`), run it from a terminal with `APPIMAGE_EXTRACT_AND_RUN=1 ./WonderFlix-X.Y.Z-x86_64.AppImage`.
 
-## Sviluppo
+Saving your sign-in requires a keyring (KWallet or GNOME Keyring), typically preinstalled on KDE and GNOME. To uninstall: *Settings* → **Remove from the menu**, then delete the AppImage file.
 
-Requisiti: Flutter 3.47.x (stable); su Windows anche Visual Studio Build Tools (workload "Desktop development with C++" + componente "C++ ATL", richiesto da flutter_secure_storage).
+Supported distributions (glibc 2.39 or newer): Ubuntu 24.04+, Linux Mint 22+, Debian 13, Fedora 40+, openSUSE Tumbleweed, and Arch and derivatives (CachyOS, EndeavourOS, Manjaro). Ubuntu 22.04 and older are not supported.
 
-I comandi si lanciano da `app/`.
+### Android (phones, tablets, and TV)
+- **Android phones & tablets (`it.wonderflix.app`):** download [`https://hashvps.aiko.usbx.me/wonderflix/android.apk`](https://hashvps.aiko.usbx.me/wonderflix/android.apk) (or `WonderFlix-Android-X.Y.Z.apk` from the latest [GitHub Release](https://github.com/davidesidoti/wonderflix/releases/latest)). Step-by-step guide: [`docs/INSTALL-ANDROID.md`](docs/INSTALL-ANDROID.md).
+- **Fire TV / Google TV / Android TV (`it.wonderflix.tv`):** install via **Downloader** using code **`8025402`** or `https://hashvps.aiko.usbx.me/wonderflix/tv.apk` (also available as `WonderFlix-TV-X.Y.Z.apk` in [GitHub Releases](https://github.com/davidesidoti/wonderflix/releases/latest)). Step-by-step guide: [`docs/INSTALL-TV.md`](docs/INSTALL-TV.md).
 
-1. Copia `app/config/wonderflix.example.json` in `app/config/wonderflix.json` e inserisci l'indirizzo del server (il file è in `.gitignore`).
-2. Avvia:
+### Web
+A Flutter Web (Wasm) build is served directly from the server and supports both desktop and mobile browsers.
+
+## Repository Structure
+
+- `app/`: Flutter application (Windows, Linux, Web, Android, Android TV); the Windows installer lives in `app/installer/` and the AppImage scripts in `app/linux/packaging/`.
+- `plugin/`: **WonderFlix Watch Party** Jellyfin server plugin (`.NET`); detailed plugin documentation is in [`plugin/README.md`](plugin/README.md) (in Italian).
+- `docs/`: documentation, design specs, and implementation plans.
+
+## Development
+
+Prerequisites: Flutter 3.47.x (stable; CI pins 3.47.5). On Windows you also need Visual Studio Build Tools ("Desktop development with C++" workload + "C++ ATL" component, required by `flutter_secure_storage`) and Rust (required by `smtc_windows`).
+
+Run all Flutter commands from `app/`.
+
+1. Copy `app/config/wonderflix.example.json` to `app/config/wonderflix.json` and set your server address (this file is gitignored).
+2. Run on Windows:
 
    ```bash
    flutter run -d windows --dart-define-from-file=config/wonderflix.json
    ```
 
-Su Linux servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev` (Ubuntu) o `clang cmake ninja pkgconf gtk3 mpv libsecret libnotify` (Arch); si avvia con `flutter run -d linux --dart-define-from-file=config/wonderflix.json` e l'AppImage si costruisce, dopo `flutter build linux --release --dart-define-from-file=config/wonderflix.json`, con `bash linux/packaging/build_appimage.sh X.Y.Z`. Un AppImage costruito in locale contiene le librerie del sistema su cui nasce: quelli da distribuire li fa la CI su Ubuntu 24.04.
+On Linux, install `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev` (Ubuntu) or `clang cmake ninja pkgconf gtk3 mpv libsecret libnotify` (Arch). Run with `flutter run -d linux --dart-define-from-file=config/wonderflix.json`. To build the AppImage, first run `flutter build linux --release --dart-define-from-file=config/wonderflix.json`, then `bash linux/packaging/build_appimage.sh X.Y.Z`. A locally built AppImage bundles libraries from the host system; distributable AppImages are built by CI on Ubuntu 24.04.
 
-Su Android ci sono due flavor: `--flavor mobile` (`it.wonderflix.app`) e `--flavor tv` (`it.wonderflix.tv`). Esempi: `flutter run --flavor mobile -d <id> --dart-define-from-file=config/wonderflix.json`, `flutter build apk --flavor mobile --release --dart-define-from-file=config/wonderflix.json` (`app-mobile-release.apk`) e `flutter build apk --flavor tv --release --dart-define-from-file=config/wonderflix.json` (`app-tv-release.apk`). Le build `release` e `profile` includono solo ARM (`armeabi-v7a` e `arm64-v8a`), mentre `debug` include anche `x86_64` per gli emulatori. Il file `app/android/app/src/mobile/google-services.json` (gitignored) serve solo per abilitare FCM su Android mobile; senza, le build di sviluppo compilano comunque.
+On Android there are two flavors: `--flavor mobile` (`it.wonderflix.app`) and `--flavor tv` (`it.wonderflix.tv`). Examples:
 
-Test: `flutter test` · Analisi: `flutter analyze` · Localizzazioni: `flutter gen-l10n`
+```bash
+flutter run --flavor mobile -d <id> --dart-define-from-file=config/wonderflix.json
+flutter build apk --flavor mobile --release --dart-define-from-file=config/wonderflix.json  # app-mobile-release.apk
+flutter build apk --flavor tv --release --dart-define-from-file=config/wonderflix.json      # app-tv-release.apk
+```
 
-Design: `docs/superpowers/specs/` · Piani: `docs/superpowers/plans/`
+`release` and `profile` builds include ARM only (`armeabi-v7a` and `arm64-v8a`), while `debug` also includes `x86_64` for emulators. `app/android/app/src/mobile/google-services.json` (gitignored) is only needed to enable FCM push notifications on Android mobile; without it, development builds still compile.
+
+Tests: `flutter test` · Analysis: `flutter analyze` · Localizations: `flutter gen-l10n`
+
+Internal design specs and implementation plans (in Italian): [`docs/superpowers/specs/`](docs/superpowers/specs/) · [`docs/superpowers/plans/`](docs/superpowers/plans/)
+
+## License
+
+Released under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0`).
