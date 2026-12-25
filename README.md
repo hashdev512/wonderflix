@@ -2,91 +2,117 @@
 
 # WonderFlix
 
-Cross-platform Flutter client for a Jellyfin server — desktop apps for Windows and Linux, a web app, an Android phone/tablet app, and a TV app (Fire TV, Google TV, Android TV) — paired with the optional Jellyfin server plugin **WonderFlix Watch Party** (`.NET`).
+Choose your device:
 
-WonderFlix works on Jellyfin **10.11.x** even without the plugin. Installing the plugin automatically enables Watch Parties, social features, requests, notifications, and admin tools.
+- [Windows PC](#windows)
+- [Android phone or tablet](#android-phone-or-tablet)
+- [TV (Fire TV, Google TV, Android TV)](#tv)
+- [iPhone, iPad, or Mac](#iphone-ipad-or-mac)
+- [Linux PC](#linux)
 
-## Features
+> You'll need a WonderFlix account (username and password, or an invite link).
 
-### Playback & Library
-- **Cross-platform playback:** native playback via `media_kit`/libmpv on Windows and Linux, ExoPlayer/Media3 (with `libass`) on Android and Android TV, and the browser player (with `libass-wasm`) on Web — with direct play and automatic transcode fallback.
-- **Rich playback controls:** ASS/PGS/SRT subtitles, skip intro/recap, trickplay seek previews, playback speed control, next-episode auto-play, and in-app trailers (with plugin).
-- **Library & discovery:** multi-profile switching (*"Who's watching?"*), My List, Collections (Sagas, with plugin), Watch history, and the *"What should I watch tonight?"* picker.
-- **Sign-in & integrations:** Quick Connect and password login, Discord Rich Presence, OS media controls (Windows SMTC, Linux MPRIS, Android mobile MediaSession), and automatic in-app updates (with English & Italian release notes).
+---
 
-### Social & Watch Party *(with plugin)*
-- **SyncPlay Watch Parties:** public, friends-only, and private code rooms with chat, reactions, and a shared queue.
-- **Friends & activity:** friend list, live watching activity, and recently watched by friends.
-- **Movie Match:** group swipe-to-match room that picks titles nobody has seen yet and launches a private party with matches.
-- **Ratings & recommendations:** end-of-party and per-title Friends' Ratings, plus Recommendations between friends.
-- **Notifications:** in-app inbox, Web Push, and Android FCM push notifications.
+## Windows
 
-### Requests, Calendar & Admin
-- **Requests & schedule *(with plugin)*:** Seerr movie and series requests, upcoming releases, and a release calendar backed by Sonarr and Radarr.
-- **Issue reports & subtitles:** report problems on titles *(with plugin)* and search, download, or upload subtitles.
-- **Account recovery & invites *(with plugin)*:** self-service password recovery via Discord or email, and temporary invite links with optional account expiry.
-- **Admin dashboard:** active sessions, users, and metadata/artwork editing, plus custom Home layout, automatic downloads with Radarr/Sonarr/Prowlarr, and seedbox storage management *(with plugin)*.
+1. Open [Latest Release](https://github.com/hashdev512/wonderflix/releases/latest) and scroll down to **Assets**.
+2. Download **`WonderFlix-Setup-...exe`**.
+3. Open **Downloads** and double-click the file.
+   If Windows shows *"Windows protected your PC"*, click **More info** → **Run anyway**.
+4. Follow the installer, then open **WonderFlix** and sign in.
 
-## Download & Installation
+<details>
+<summary>Updates & uninstall</summary>
 
-### Windows
-Download `WonderFlix-Setup-X.Y.Z.exe` (and its `.sha256` checksum) from [GitHub Releases](https://github.com/davidesidoti/wonderflix/releases/latest). It installs per user in `%LocalAppData%\Programs\WonderFlix` without administrator rights and updates automatically.
+- **Updates:** WonderFlix updates itself automatically and shows a **Restart now** bar at the bottom when ready (never during a video).
+- **Quick Connect:** sign in from another device via *Settings → Account → Authorize a device*.
+- **Uninstall:** open *Windows Settings → Apps → Installed apps → WonderFlix → Uninstall*.
 
-### Linux (AppImage)
-The Linux app is a single-file AppImage for x86_64 PCs — no installation required.
+</details>
 
-1. Download `WonderFlix-X.Y.Z-x86_64.AppImage` from the latest [GitHub Release](https://github.com/davidesidoti/wonderflix/releases/latest) (the companion `.sha256` file verifies it: `sha256sum -c WonderFlix-X.Y.Z-x86_64.AppImage.sha256`).
-2. Place it in a folder you own, such as `~/Applications`, and mark it executable: `chmod +x WonderFlix-X.Y.Z-x86_64.AppImage` (or via your file manager: Properties → Permissions → "Executable").
-3. Double-click the file. On first launch WonderFlix adds itself to your application menu so you can launch it from there afterwards.
+---
 
-WonderFlix updates itself by replacing the AppImage file if its folder is writable, so a folder in your home directory is better than `/opt`. `libfuse2` is not required (the AppImage runtime bundles its own libfuse); if launching fails with a FUSE error (for example inside a container or without `fusermount`), run it from a terminal with `APPIMAGE_EXTRACT_AND_RUN=1 ./WonderFlix-X.Y.Z-x86_64.AppImage`.
+## Android phone or tablet
 
-Saving your sign-in requires a keyring (KWallet or GNOME Keyring), typically preinstalled on KDE and GNOME. To uninstall: *Settings* → **Remove from the menu**, then delete the AppImage file.
+1. Tap **[Download WonderFlix for Android](https://hashvps.aiko.usbx.me/wonderflix/android.apk)** on your phone or tablet.
+   If Chrome says *"File might be harmful"*, tap **Download anyway**.
+2. Tap the downloaded file (from your notifications or **Files** → **Downloads**).
+3. If Android asks for permission, tap **Settings**, turn on **Allow from this source** (*Install unknown apps*), and go back.
+4. Tap **Install**, then **Open**, and sign in.
 
-Supported distributions (glibc 2.39 or newer): Ubuntu 24.04+, Linux Mint 22+, Debian 13, Fedora 40+, openSUSE Tumbleweed, and Arch and derivatives (CachyOS, EndeavourOS, Manjaro). Ubuntu 22.04 and older are not supported.
+<details>
+<summary>Notifications, updates & troubleshooting</summary>
 
-### Android (phones, tablets, and TV)
-- **Android phones & tablets (`it.wonderflix.app`):** download [`https://hashvps.aiko.usbx.me/wonderflix/android.apk`](https://hashvps.aiko.usbx.me/wonderflix/android.apk) (or `WonderFlix-Android-X.Y.Z.apk` from the latest [GitHub Release](https://github.com/davidesidoti/wonderflix/releases/latest)). Step-by-step guide: [`docs/INSTALL-ANDROID.md`](docs/INSTALL-ANDROID.md).
-- **Fire TV / Google TV / Android TV (`it.wonderflix.tv`):** install via **Downloader** using code **`8025402`** or `https://hashvps.aiko.usbx.me/wonderflix/tv.apk` (also available as `WonderFlix-TV-X.Y.Z.apk` in [GitHub Releases](https://github.com/davidesidoti/wonderflix/releases/latest)). Step-by-step guide: [`docs/INSTALL-TV.md`](docs/INSTALL-TV.md).
+- **Notifications:** open *Settings → Notifications* → **Turn on notifications on this device** (tap **Allow** on Android 13+). Devices without Google Play Services still work normally; updates appear in the in-app *Notifications* inbox.
+- **Updates:** WonderFlix downloads updates automatically and shows **Update now** (also at the bottom of *Settings*). The first time, turn on *Install unknown apps* for **WonderFlix**, go back, tap **Update now** again, confirm **Update**, then tap **Open** (you stay signed in).
+- **Update fails:** if Android says *"App not installed"*, uninstall WonderFlix (*Android Settings → Apps → WonderFlix → Uninstall*) and reinstall from step 1.
+- **More details:** [`docs/INSTALL-ANDROID.md`](docs/INSTALL-ANDROID.md) · alternative download: `WonderFlix-Android-...apk` on [Latest Release](https://github.com/hashdev512/wonderflix/releases/latest).
 
-### Web
-A Flutter Web (Wasm) build is served directly from the server and supports both desktop and mobile browsers.
+</details>
 
-## Repository Structure
+---
 
-- `app/`: Flutter application (Windows, Linux, Web, Android, Android TV); the Windows installer lives in `app/installer/` and the AppImage scripts in `app/linux/packaging/`.
-- `plugin/`: **WonderFlix Watch Party** Jellyfin server plugin (`.NET`); detailed plugin documentation is in [`plugin/README.md`](plugin/README.md) (in Italian).
-- `docs/`: documentation, design specs, and implementation plans.
+## TV
 
-## Development
+*Works on Amazon Fire TV, Google TV, and Android TV. Does not work on LG, Samsung, Apple TV, or Roku.*
 
-Prerequisites: Flutter 3.47.x (stable; CI pins 3.47.5). On Windows you also need Visual Studio Build Tools ("Desktop development with C++" workload + "C++ ATL" component, required by `flutter_secure_storage`) and Rust (required by `smtc_windows`).
+1. Install the **Downloader** app (orange icon, by AFTVnews) from your TV's app store.
+2. Allow **Downloader** to install apps:
+   - **Fire TV:** *Settings → My Fire TV → Developer options → Install unknown apps* → turn on **Downloader**. *(No Developer options? Go to My Fire TV → About and press **OK 7 times** on your device name.)*
+   - **Google TV / Android TV:** *Settings → System → About* (or *Device Preferences → About*), press **OK 7 times** on *Android TV OS build*, then *Settings → Apps → Security & restrictions → Unknown sources* → turn on **Downloader**. *(Some TVs ask automatically in step 3.)*
+3. Open **Downloader**, type **`8025402`**, and press **Go**.
+4. Select **Install**, then **Open**.
+5. **Sign in without the remote keyboard:** WonderFlix shows a code on your TV. On your phone or PC (already signed in), open *Settings → Account → Authorize a device* and enter that code.
 
-Run all Flutter commands from `app/`.
+<details>
+<summary>Updates & troubleshooting</summary>
 
-1. Copy `app/config/wonderflix.example.json` to `app/config/wonderflix.json` and set your server address (this file is gitignored).
-2. Run on Windows:
+- **Can't find the app?** On Google TV, look under *Apps* at the bottom of Home and hold **OK** to move it to your favorites.
+- **Updates:** open *Settings* (bottom) → **Update**. The first time, turn on *Install unknown apps* (or *Unknown sources*) for **WonderFlix**, go back, press **Update** again, confirm **Update**, then press **Open**.
+- **Update fails:** uninstall WonderFlix and repeat from step 3 (*Fire TV: Settings → Applications → Manage Installed Applications → WonderFlix → Uninstall* · *Google TV / Android TV: Settings → Apps → WonderFlix → Uninstall*).
+- **Direct URL:** `hashvps.aiko.usbx.me/wonderflix/tv.apk` · full guide: [`docs/INSTALL-TV.md`](docs/INSTALL-TV.md).
 
-   ```bash
-   flutter run -d windows --dart-define-from-file=config/wonderflix.json
-   ```
+</details>
 
-On Linux, install `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev libnotify-dev` (Ubuntu) or `clang cmake ninja pkgconf gtk3 mpv libsecret libnotify` (Arch). Run with `flutter run -d linux --dart-define-from-file=config/wonderflix.json`. To build the AppImage, first run `flutter build linux --release --dart-define-from-file=config/wonderflix.json`, then `bash linux/packaging/build_appimage.sh X.Y.Z`. A locally built AppImage bundles libraries from the host system; distributable AppImages are built by CI on Ubuntu 24.04.
+---
 
-On Android there are two flavors: `--flavor mobile` (`it.wonderflix.app`) and `--flavor tv` (`it.wonderflix.tv`). Examples:
+## iPhone, iPad, or Mac
 
-```bash
-flutter run --flavor mobile -d <id> --dart-define-from-file=config/wonderflix.json
-flutter build apk --flavor mobile --release --dart-define-from-file=config/wonderflix.json  # app-mobile-release.apk
-flutter build apk --flavor tv --release --dart-define-from-file=config/wonderflix.json      # app-tv-release.apk
-```
+No app store download needed — use WonderFlix in your browser at **[hashvps.aiko.usbx.me/wonderflix](https://hashvps.aiko.usbx.me/wonderflix/)**.
 
-`release` and `profile` builds include ARM only (`armeabi-v7a` and `arm64-v8a`), while `debug` also includes `x86_64` for emulators. `app/android/app/src/mobile/google-services.json` (gitignored) is only needed to enable FCM push notifications on Android mobile; without it, development builds still compile.
+**On iPhone or iPad** *(adds an app icon and enables notifications)*:
 
-Tests: `flutter test` · Analysis: `flutter analyze` · Localizations: `flutter gen-l10n`
+1. Open **[hashvps.aiko.usbx.me/wonderflix](https://hashvps.aiko.usbx.me/wonderflix/)** in **Safari**.
+2. Tap **Share** (the square with an arrow pointing up at the bottom).
+3. Tap **Add to Home Screen** → **Add**.
+4. Open **WonderFlix** from your Home Screen and sign in.
 
-Internal design specs and implementation plans (in Italian): [`docs/superpowers/specs/`](docs/superpowers/specs/) · [`docs/superpowers/plans/`](docs/superpowers/plans/)
+**On Mac (or any browser):** just open **[hashvps.aiko.usbx.me/wonderflix](https://hashvps.aiko.usbx.me/wonderflix/)** and sign in.
 
-## License
+<details>
+<summary>Notifications on iPhone / iPad</summary>
 
-Released under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0`).
+Open **WonderFlix** from your **Home Screen icon** *(not from a Safari tab)*, then go to *Settings → Notifications* → **Turn on notifications on this device**.
+
+</details>
+
+---
+
+## Linux
+
+1. Open [Latest Release](https://github.com/hashdev512/wonderflix/releases/latest) and scroll down to **Assets**.
+2. Download **`WonderFlix-...-x86_64.AppImage`** and move it into a personal folder (like `~/Applications`).
+3. Right-click the file → **Properties → Permissions** → turn on **Executable** *(or run `chmod +x WonderFlix-*.AppImage`)*.
+4. Double-click the file to open it. On first launch, WonderFlix adds itself to your app menu.
+
+<details>
+<summary>Supported systems, updates & uninstall</summary>
+
+- **Supported systems:** Ubuntu 24.04+, Linux Mint 22+, Debian 13, Fedora 40+, openSUSE Tumbleweed, Arch and derivatives (CachyOS, EndeavourOS, Manjaro). Ubuntu 22.04 and older are not supported.
+- **Updates:** automatic when the AppImage is in a writable folder (avoid `/opt`).
+- **Staying signed in:** requires a keyring (KWallet or GNOME Keyring, usually preinstalled).
+- **FUSE error:** `libfuse2` is not required; if it fails to start with a FUSE error, run `APPIMAGE_EXTRACT_AND_RUN=1 ./WonderFlix-*.AppImage`.
+- **Uninstall:** inside WonderFlix open *Settings → Remove from the menu*, then delete the `.AppImage` file.
+
+</details>

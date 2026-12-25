@@ -44,7 +44,7 @@ WonderFlix compare tra le app della TV (su Google TV può stare in *App*, in fon
 
 ## 4. Entra con Quick Connect
 
-All'apertura WonderFlix mostra un codice. Su WonderFlix per PC o dal sito sul telefono, già entrato con il tuo account, apri *Impostazioni → Account → Quick Connect* e scrivi quel codice: la TV entra da sola. Non serve scrivere la password con il telecomando.
+All'apertura WonderFlix mostra un codice. Su WonderFlix per PC o dal sito sul telefono, già entrato con il tuo account, apri *Impostazioni → Account → Autorizza un dispositivo* e scrivi quel codice: la TV entra da sola. Non serve scrivere la password con il telecomando.
 
 ## Aggiornamenti
 
