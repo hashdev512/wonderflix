@@ -142,7 +142,28 @@ jobs:
           if ($exists) {
             gh release upload $env:GITHUB_REF_NAME $assets --clobber
           } else {
-            gh release create $env:GITHUB_REF_NAME $assets --draft --title "WonderFlix ${{ steps.version.outputs.version }}" --notes "Scrivi qui le note di rilascio (docs/RELEASING.md)."
+            $defaultNotes = @(
+              '<!-- wonderflix:notes lang=en -->',
+              '## What''s new',
+              '- ...',
+              '',
+              '## Fixes',
+              '- ...',
+              '',
+              '<!-- /wonderflix:notes -->',
+              '',
+              '---',
+              '',
+              '<!-- wonderflix:notes lang=it -->',
+              '## Novità',
+              '- ...',
+              '',
+              '## Correzioni',
+              '- ...',
+              '',
+              '<!-- /wonderflix:notes -->'
+            ) -join "`n"
+            gh release create $env:GITHUB_REF_NAME $assets --draft --title "WonderFlix ${{ steps.version.outputs.version }}" --notes $defaultNotes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

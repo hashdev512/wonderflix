@@ -42,7 +42,33 @@ Prima di accenderla: passare i Secrets via `env:` invece che nello script, usare
    ```
    Il tag deve essere esattamente `v` + la versione di `app/pubspec.yaml`, altrimenti la pipeline si ferma.
 4. Attendi la fine di **Release** in *Actions*: la pipeline crea una GitHub Release in **bozza** con `WonderFlix-Setup-0.1.1.exe` e il suo `.sha256`; poi il job `android` aggiunge `WonderFlix-TV-0.1.1.apk` (da `app-tv-release.apk`, `it.wonderflix.tv`, armeabi-v7a + arm64-v8a, firmato con la chiave di rilascio) e `WonderFlix-Android-0.1.1.apk` (da `app-mobile-release.apk`, `it.wonderflix.app`, armeabi-v7a + arm64-v8a, con FCM e stessa chiave) con i rispettivi `.sha256`, e il job `linux` aggiunge `WonderFlix-0.1.1-x86_64.AppImage` e il suo `.sha256` (costruita su Ubuntu 24.04 con `app/linux/packaging/build_appimage.sh`). Se la rilanci sullo stesso tag (*Re-run jobs*), la release esiste già: la pipeline sostituisce solo i file (`gh release upload --clobber`), note e stato restano. Se `android` fallisce, la bozza resta senza gli APK Android (TV e/o mobile): non pubblicarla finché il job non è verde (TV e telefoni non vedrebbero l'aggiornamento), e il sito non esce. Lo stesso per `linux`: non pubblicare la bozza senza l'AppImage (le app Linux salterebbero quella release); il sito invece esce lo stesso, perché non contiene l'AppImage.
-5. Scrivi le note di rilascio nella bozza (markdown: l'app le mostra così).
+5. Scrivi le note di rilascio nella bozza in **inglese e italiano** (markdown), usando i marcatori per lingua — blocco inglese in alto, separatore `---`, blocco italiano sotto, e in fondo `<!-- wonderflix:min-version=X.Y.Z -->` quando l'aggiornamento è obbligatorio (passo 6):
+
+   ```markdown
+   <!-- wonderflix:notes lang=en -->
+   ## What's new
+   - ...
+
+   ## Fixes
+   - ...
+
+   <!-- /wonderflix:notes -->
+
+   ---
+
+   <!-- wonderflix:notes lang=it -->
+   ## Novità
+   - ...
+
+   ## Correzioni
+   - ...
+
+   <!-- /wonderflix:notes -->
+
+   <!-- wonderflix:min-version=0.1.1 -->
+   ```
+
+   La riga `min-version` va inclusa solo se l'aggiornamento è obbligatorio (vedi passo 6). Lascia sempre una **riga vuota prima di ogni `<!-- /wonderflix:notes -->`**: serve alle app più vecchie (`<= 0.48.2`) per scartare il commento HTML come blocco a sé, invece di stamparlo dentro l'ultima voce dell'elenco. Le app che supportano le note localizzate mostrano solo la lingua impostata nell'app (inglese o italiano); le app precedenti e GitHub Releases mostrano entrambi i blocchi separati da `---`.
 6. **Solo se l'aggiornamento è obbligatorio** (compatibilità col server, bug gravi): aggiungi alle note la riga
    ```
    <!-- wonderflix:min-version=0.1.1 -->
@@ -126,6 +152,7 @@ Prima di ogni release, su un utente di prova:
 - [ ] Sito web nel browser: login; un titolo HEVC in copia (TranscodeReasons solo audio); sottotitoli PGS, ASS e SRT; cambio traccia audio; Esc esce dal tutto schermo; chiudere la scheda ferma la sessione.
 - [ ] Sito dal telefono (iPhone, sul sito di prova; vedi "Sito di prova"): barra in basso e "Altro" con tutte le voci; anteprima di una card tenendo premuto; un episodio con i controlli al tocco (tocco mostra/nasconde, doppio tocco ai lati salta di 10 s); salti e tracce; ricerca di un sottotitolo (e scaricamento); una richiesta; ogni scheda dell'Admin; Amici e Notifiche come pagina; un watch party con il sito sul PC; la tastiera sui campi (login, ricerca, chat: il campo resta visibile); rotazione verticale/orizzontale a metà video; tacca e barra home non coprono barre e controlli. Il gesto indietro del telefono su una finestra aperta come pagina (per esempio i sottotitoli) oggi chiude anche la pagina sotto: limite noto, non un errore nuovo.
 - [ ] Aggiornamento da una versione precedente; aggiornamento obbligatorio.
+- [ ] Note di rilascio bilingue: aprire "What's new" / "Novità" e la schermata di aggiornamento obbligatorio in inglese e in italiano mostra solo la lingua corrispondente, e cambiando la lingua dell'app le note visualizzate si aggiornano.
 - [ ] TV col telecomando (app 0.34.0, Fire TV): avvio sulla Home col focus sul carosello; Sinistra apre la barra laterale e Su/Giù non la chiudono; Destra sull'ultimo pulsante e ⏪/⏩ cambiano diapositiva; tornando da un titolo o dal player il focus resta sulla card (anche se la riga è cambiata); pagina del titolo con la riga delle stagioni nella prima schermata; Cerca, Film/Serie, Stasera, La mia lista, Richieste; player di "2012" (OK, ±10 s, Audio e sottotitoli, Indietro) ed episodio successivo; Indietro nei pannelli del login e su "Chi guarda?"; doppio Indietro dalla Home esce.
 - [ ] TV, installazione (Fire TV senza WonderFlix e, quando c'è, una TV Google TV / Android TV; istruzioni di `docs/INSTALLAZIONE-TV.md`): Downloader con il codice (o con l'indirizzo `hashvps.aiko.usbx.me/wonderflix/tv.apk`) scarica e installa l'ultima versione; ingresso con Quick Connect.
 - [ ] TV, aggiornamento da Impostazioni (dalla build più bassa con la chiave di rilascio, vedi "Prima release con l'APK"): sotto la versione "WonderFlix X.Y.Z disponibile" e "Aggiorna" raggiungibile col telecomando, nessun banner. La prima volta si aprono le impostazioni "Installa app sconosciute" e Impostazioni spiega cosa fare; negato il permesso o tornati indietro, "Aggiorna" si ripreme e le impostazioni non si riaprono da sole. Concesso, "Aggiorna" apre l'installer di Android; "Annulla" lascia l'app usabile; confermando, l'installer finisce su "Fatto"/"Apri" (l'app non si riapre da sola) e con "Apri" WonderFlix è aggiornato e ancora dentro.
